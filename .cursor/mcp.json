@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "argus": {
+      "args": [
+        "--mcp-agent",
+        "E:\\GameDev\\Talos\\GameJamProject",
+        "--",
+        "--client",
+        "cursor"
+      ],
+      "command": "C:\\Users\\techg\\AppData\\Local\\Argus\\launcher\\argus-hub.exe"
+    }
+  }
+}
