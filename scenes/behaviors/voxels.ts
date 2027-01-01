@@ -1,4 +1,5 @@
 import type { Behavior, SpawnMesh } from "@argus/api"
+import { lookRotation } from "@argus/gameplay"
 
 const RADIUS = 40
 const CHUNK = 16
@@ -13,6 +14,22 @@ const BLAST_R = 6.5
 const MESH_PER_TICK = 1
 const COLLIDER_PER_TICK = 1
 
+/** Mouse look: degrees per pixel. Stick look uses LOOK_STICK_DEG at full deflection. */
+const LOOK_SENSITIVITY = 0.1
+const LOOK_STICK_DEG = 120
+const INVERT_Y = false
+const PITCH_LIMIT = (85 * Math.PI) / 180
+const EYE_HEIGHT = 1.65
+const WALK_SPEED = 6
+const SPRINT_SPEED = 9
+const GRAVITY = 24
+const JUMP_SPEED = 8
+const BODY_RADIUS = 0.35
+const BODY_HEIGHT = 1.8
+const DEG2RAD = Math.PI / 180
+
+type Vec3 = [number, number, number]
+
 type VoxelState = {
   voxels: Uint8Array
   chunks: string[]
@@ -25,6 +42,14 @@ type VoxelState = {
   carves: number
   built: boolean
   label: string
+  captured: boolean
+  spawned: boolean
+  pitch: number
+  radialVel: number
+  grounded: boolean
+  up: Vec3
+  tangentForward: Vec3
+  feet: Vec3
 }
 
 function at(x: number, y: number, z: number): number {
@@ -354,6 +379,268 @@ function chunkHit(hit: { entity?: { id?: string }; point: [number, number, numbe
   return hit.entity.id.startsWith("chunk_") ? hit.point : null
 }
 
+function vadd(a: Vec3, b: Vec3): Vec3 {
+  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+function vsub(a: Vec3, b: Vec3): Vec3 {
+  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+function vscale(a: Vec3, s: number): Vec3 {
+  return [a[0] * s, a[1] * s, a[2] * s]
+}
+
+function vdot(a: Vec3, b: Vec3): number {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+function vcross(a: Vec3, b: Vec3): Vec3 {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+
+function vlen(a: Vec3): number {
+  return Math.hypot(a[0], a[1], a[2])
+}
+
+function vnorm(a: Vec3): Vec3 {
+  const l = vlen(a)
+  if (l < 1e-8) return [0, 1, 0]
+  return [a[0] / l, a[1] / l, a[2] / l]
+}
+
+function planetUp(feet: Vec3): Vec3 {
+  return vnorm([feet[0] - CX, feet[1] - CY, feet[2] - CZ])
+}
+
+function orthonormalize(forward: Vec3, up: Vec3): Vec3 {
+  const projected = vsub(forward, vscale(up, vdot(forward, up)))
+  if (vlen(projected) < 1e-6) {
+    const fallback: Vec3 = Math.abs(up[1]) < 0.9 ? [0, 1, 0] : [0, 0, -1]
+    return vnorm(vcross(vcross(up, fallback), up))
+  }
+  return vnorm(projected)
+}
+
+function rotateAround(v: Vec3, axis: Vec3, radians: number): Vec3 {
+  const c = Math.cos(radians)
+  const s = Math.sin(radians)
+  const d = vdot(axis, v)
+  const cr = vcross(axis, v)
+  return [
+    v[0] * c + cr[0] * s + axis[0] * d * (1 - c),
+    v[1] * c + cr[1] * s + axis[1] * d * (1 - c),
+    v[2] * c + cr[2] * s + axis[2] * d * (1 - c),
+  ]
+}
+
+function voxelAtWorld(wx: number, wy: number, wz: number): [number, number, number] {
+  return [Math.floor((wx - CX) / VOXEL), Math.floor((wy - CY) / VOXEL), Math.floor((wz - CZ) / VOXEL)]
+}
+
+function sphereHitsVoxels(voxels: Uint8Array, center: Vec3, radius: number): boolean {
+  const min = voxelAtWorld(center[0] - radius, center[1] - radius, center[2] - radius)
+  const max = voxelAtWorld(center[0] + radius, center[1] + radius, center[2] + radius)
+  const r2 = radius * radius
+  for (let z = min[2]; z <= max[2]; z++) {
+    for (let y = min[1]; y <= max[1]; y++) {
+      for (let x = min[0]; x <= max[0]; x++) {
+        if (!occupied(voxels, x, y, z)) continue
+        const minX = CX + x * VOXEL
+        const minY = CY + y * VOXEL
+        const minZ = CZ + z * VOXEL
+        const cx = Math.max(minX, Math.min(center[0], minX + VOXEL))
+        const cy = Math.max(minY, Math.min(center[1], minY + VOXEL))
+        const cz = Math.max(minZ, Math.min(center[2], minZ + VOXEL))
+        const dx = center[0] - cx
+        const dy = center[1] - cy
+        const dz = center[2] - cz
+        if (dx * dx + dy * dy + dz * dz < r2) return true
+      }
+    }
+  }
+  return false
+}
+
+function bodyHits(voxels: Uint8Array, feet: Vec3, up: Vec3): boolean {
+  const low = vadd(feet, vscale(up, BODY_RADIUS))
+  const high = vadd(feet, vscale(up, BODY_HEIGHT - BODY_RADIUS))
+  return sphereHitsVoxels(voxels, low, BODY_RADIUS) || sphereHitsVoxels(voxels, high, BODY_RADIUS)
+}
+
+function findStand(voxels: Uint8Array, dir: Vec3): Vec3 {
+  const n = vnorm(dir)
+  for (let r = RADIUS * VOXEL + 4; r > 2; r -= 0.05) {
+    const surface: Vec3 = [CX + n[0] * r, CY + n[1] * r, CZ + n[2] * r]
+    if (bodyHits(voxels, surface, n)) {
+      const stand = vadd(surface, vscale(n, 0.08))
+      if (!bodyHits(voxels, stand, n)) return stand
+    }
+  }
+  return [CX + n[0] * (RADIUS * VOXEL + 0.2), CY + n[1] * (RADIUS * VOXEL + 0.2), CZ + n[2] * (RADIUS * VOXEL + 0.2)]
+}
+
+function lookDirOf(state: VoxelState): Vec3 {
+  const cp = Math.cos(state.pitch)
+  const sp = Math.sin(state.pitch)
+  return vnorm(vadd(vscale(state.tangentForward, cp), vscale(state.up, sp)))
+}
+
+function eyeOf(state: VoxelState): Vec3 {
+  return vadd(state.feet, vscale(state.up, EYE_HEIGHT))
+}
+
+function applyCamera(ctx: any, state: VoxelState): void {
+  const eye = eyeOf(state)
+  const look = lookDirOf(state)
+  const cam = ctx.world.find("cam")
+  if (cam) {
+    cam.position = eye
+    cam.rotation = lookRotation(look, state.up)
+  }
+  // Drive the scene camera entity so the view uses planet-up. A fixed rig
+  // given a position becomes the drawn view and looks with world +Y.
+  if (ctx.camera) ctx.camera.follow(null)
+}
+
+function capturePointer(ctx: any, state: VoxelState, on: boolean): void {
+  state.captured = on
+  if (ctx.input) ctx.input.freeCursor(!on)
+}
+
+function updateLook(ctx: any, state: VoxelState): void {
+  const input = ctx.input
+  if (!input) return
+  if (input.pressed("unlock") || input.pressed("pause")) {
+    if (state.captured) {
+      capturePointer(ctx, state, false)
+      return
+    }
+  }
+  if (!state.captured) {
+    input.freeCursor(true)
+    if (input.pressed("fire")) capturePointer(ctx, state, true)
+    return
+  }
+  input.freeCursor(false)
+  const look = input.axisParts("look")
+  const dt = ctx.time.dt
+  const yawDeg = look.delta[0] * LOOK_SENSITIVITY + look.rate[0] * LOOK_STICK_DEG * dt
+  const pitchSign = INVERT_Y ? -1 : 1
+  const pitchDeg = pitchSign * (look.delta[1] * LOOK_SENSITIVITY + look.rate[1] * LOOK_STICK_DEG * dt)
+  if (yawDeg !== 0) {
+    state.tangentForward = orthonormalize(rotateAround(state.tangentForward, state.up, -yawDeg * DEG2RAD), state.up)
+  }
+  state.pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, state.pitch + pitchDeg * DEG2RAD))
+}
+
+function tryMove(voxels: Uint8Array, feet: Vec3, delta: Vec3, up: Vec3): Vec3 {
+  const next = vadd(feet, delta)
+  if (!bodyHits(voxels, next, up)) return next
+  const stepped = vadd(vadd(feet, vscale(up, 0.35)), delta)
+  if (!bodyHits(voxels, stepped, up)) return stepped
+  const axes: Vec3[] = [
+    [delta[0], 0, 0],
+    [0, delta[1], 0],
+    [0, 0, delta[2]],
+  ]
+  let pos = feet
+  for (const axis of axes) {
+    if (vlen(axis) < 1e-8) continue
+    const candidate = vadd(pos, axis)
+    if (!bodyHits(voxels, candidate, up)) pos = candidate
+  }
+  return pos
+}
+
+function updateMove(ctx: any, state: VoxelState): void {
+  const input = ctx.input
+  const dt = ctx.time.dt
+  const voxels = state.voxels
+  const prevUp = state.up
+  state.up = planetUp(state.feet)
+  state.tangentForward = orthonormalize(state.tangentForward, state.up)
+  if (vdot(prevUp, state.up) < 0.999) {
+    state.tangentForward = orthonormalize(state.tangentForward, state.up)
+  }
+  const right = vnorm(vcross(state.tangentForward, state.up))
+  let wish: Vec3 = [0, 0, 0]
+  if (input) {
+    const move = input.axis("move")
+    wish = vadd(vscale(right, move[0]), vscale(state.tangentForward, move[1]))
+    if (vlen(wish) > 1) wish = vnorm(wish)
+  }
+  const speed = input && input.held("sprint") ? SPRINT_SPEED : WALK_SPEED
+  const tangentDelta = vscale(wish, speed * dt)
+  state.feet = tryMove(voxels, state.feet, tangentDelta, state.up)
+  state.up = planetUp(state.feet)
+  if (state.grounded && input && input.pressed("jump")) {
+    state.radialVel = JUMP_SPEED
+    state.grounded = false
+  }
+  state.radialVel -= GRAVITY * dt
+  const radialDelta = vscale(state.up, state.radialVel * dt)
+  const afterFall = vadd(state.feet, radialDelta)
+  if (!bodyHits(voxels, afterFall, state.up)) {
+    state.feet = afterFall
+    const probe = vadd(state.feet, vscale(state.up, -0.12))
+    state.grounded = bodyHits(voxels, probe, state.up)
+    if (!state.grounded) {
+      // keep falling
+    } else if (state.radialVel < 0) {
+      state.radialVel = 0
+    }
+  } else {
+    const step = state.radialVel > 0 ? 0.04 : -0.04
+    let traveled = 0
+    const limit = Math.abs(state.radialVel * dt)
+    while (traveled < limit) {
+      const next = vadd(state.feet, vscale(state.up, step))
+      if (bodyHits(voxels, next, state.up)) break
+      state.feet = next
+      traveled += Math.abs(step)
+    }
+    if (state.radialVel < 0) state.grounded = true
+    state.radialVel = 0
+  }
+  if (state.grounded) {
+    for (let i = 0; i < 8; i++) {
+      const down = vadd(state.feet, vscale(state.up, -0.04))
+      if (bodyHits(voxels, down, state.up)) break
+      state.feet = down
+    }
+  }
+  state.up = planetUp(state.feet)
+  state.tangentForward = orthonormalize(state.tangentForward, state.up)
+  ctx.entity.teleport(state.feet)
+  ctx.entity.rotation = lookRotation(state.tangentForward, state.up)
+  if (ctx.controller) {
+    ctx.controller.gravityScale = 0
+    ctx.controller.setVelocity([0, 0, 0])
+  }
+}
+
+function spawnOnPlanet(ctx: any, state: VoxelState): void {
+  state.feet = findStand(state.voxels, [0, 1, 0])
+  state.up = planetUp(state.feet)
+  state.tangentForward = orthonormalize([0, 0, -1], state.up)
+  state.pitch = -0.08
+  state.radialVel = 0
+  state.grounded = true
+  state.spawned = true
+  ctx.entity.teleport(state.feet)
+  ctx.entity.rotation = lookRotation(state.tangentForward, state.up)
+  applyCamera(ctx, state)
+}
+
+function tickPlayer(ctx: any, state: VoxelState): void {
+  if (!state.built) return
+  if (!state.spawned) spawnOnPlanet(ctx, state)
+  updateLook(ctx, state)
+  updateMove(ctx, state)
+  applyCamera(ctx, state)
+}
+
 function aimShot(ctx: any): [number, number, number] | null {
   const size = ctx.camera.viewSize
   if (size) {
@@ -361,16 +648,27 @@ function aimShot(ctx: any): [number, number, number] | null {
     if (ray) {
       const hit = chunkHit(ctx.world.raycast(ray.origin, ray.dir, 120, { exclude: ctx.entity }))
       if (hit) return hit
-    }
-    const up = ctx.camera.screenToRay(size.pixelWidth * 0.5, size.pixelHeight * 0.28)
-    if (up) {
-      const hit = chunkHit(ctx.world.raycast(up.origin, up.dir, 120, { exclude: ctx.entity }))
-      if (hit) return hit
+      const voxelHit = raycastVoxels(ctx.state.voxels as Uint8Array, ray.origin, ray.dir, 120)
+      if (voxelHit) return voxelHit
     }
   }
-  const eye: [number, number, number] = [ctx.entity.position[0], ctx.entity.position[1] + 1.65, ctx.entity.position[2]]
-  const dir: [number, number, number] = [CX - eye[0], CY - eye[1], CZ - eye[2]]
-  return chunkHit(ctx.world.raycast(eye, dir, 120, { exclude: ctx.entity }))
+  const state = ctx.state as VoxelState
+  const eye = eyeOf(state)
+  const dir = lookDirOf(state)
+  const hit = chunkHit(ctx.world.raycast(eye, dir, 120, { exclude: ctx.entity }))
+  if (hit) return hit
+  return raycastVoxels(state.voxels, eye, dir, 120)
+}
+
+function raycastVoxels(voxels: Uint8Array, origin: Vec3, dir: Vec3, maxDist: number): Vec3 | null {
+  const n = vnorm(dir)
+  const step = VOXEL * 0.4
+  for (let t = 0; t <= maxDist; t += step) {
+    const p = vadd(origin, vscale(n, t))
+    const v = voxelAtWorld(p[0], p[1], p[2])
+    if (occupied(voxels, v[0], v[1], v[2])) return p
+  }
+  return null
 }
 
 function finishLabel(state: VoxelState): string {
@@ -392,6 +690,16 @@ export default {
     ctx.state.carves = 0
     ctx.state.built = false
     ctx.state.label = "Ready"
+    ctx.state.captured = false
+    ctx.state.spawned = false
+    ctx.state.pitch = -0.08
+    ctx.state.radialVel = 0
+    ctx.state.grounded = false
+    ctx.state.up = [0, 1, 0]
+    ctx.state.tangentForward = [0, 0, -1]
+    ctx.state.feet = [0, 22.4, 0]
+    if (ctx.controller) ctx.controller.gravityScale = 0
+    if (ctx.input) ctx.input.freeCursor(true)
     showStats(ctx, "Building voxel sphere")
   },
   update(ctx) {
@@ -401,6 +709,7 @@ export default {
       if (queuesBusy(state)) {
         const phase = state.built ? "Remeshing" : "Building"
         showStats(ctx, phase + "  " + state.meshQueue.length + " mesh  " + state.colliderQueue.length + " collider  tick " + state.lastTickMs.toFixed(1) + " ms")
+        tickPlayer(ctx, state)
         return
       }
       if (!state.built) {
@@ -411,22 +720,23 @@ export default {
         if (visual) visual.set("mesh", { visible: false })
         state.label = "Ready"
         showStats(ctx, "Ready  chunks " + state.chunks.length)
+        tickPlayer(ctx, state)
         return
       }
       state.lastCarveFrames = state.carveTicks
       showStats(ctx, finishLabel(state))
       ctx.log("remesh", { frames: state.lastCarveFrames, worstTickMs: state.worstTickMs, carves: state.carves })
-      return
     }
     if (!state.built) {
       state.built = true
       showStats(ctx, "Ready  chunks " + state.chunks.length)
-      return
     }
+    const wasCaptured = state.captured
+    tickPlayer(ctx, state)
     const input = ctx.input
     if (!input) return
-    if (input.pressed("fire")) {
-      ctx.log("fire", {})
+    if (wasCaptured && state.captured && input.pressed("fire") && !queuesBusy(state)) {
+      ctx.log("fire", { yaw: Math.atan2(state.tangentForward[0], -state.tangentForward[2]), pitch: state.pitch })
       const atHit = aimShot(ctx)
       if (atHit) {
         const dirty = carveSphere(state, atHit[0], atHit[1], atHit[2], SHOT_R)
@@ -436,9 +746,11 @@ export default {
         showStats(ctx, "Shot missed")
       }
     }
-    if (input.pressed("explode")) explodeAt(ctx, blastPoints(1), "Explode x1")
-    if (input.pressed("burst1")) explodeAt(ctx, blastPoints(1), "Burst 1")
-    if (input.pressed("burst5")) explodeAt(ctx, blastPoints(5), "Burst 5")
-    if (input.pressed("burst10")) explodeAt(ctx, blastPoints(10), "Burst 10")
+    if (!queuesBusy(state)) {
+      if (input.pressed("explode")) explodeAt(ctx, blastPoints(1), "Explode x1")
+      if (input.pressed("burst1")) explodeAt(ctx, blastPoints(1), "Burst 1")
+      if (input.pressed("burst5")) explodeAt(ctx, blastPoints(5), "Burst 5")
+      if (input.pressed("burst10")) explodeAt(ctx, blastPoints(10), "Burst 10")
+    }
   },
 } satisfies Behavior

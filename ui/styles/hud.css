@@ -1,3 +1,8 @@
+.game-hud {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
 .game-status {
   position: absolute;
   top: 36ui;
@@ -10,3 +15,14 @@
 }
 .game-score { color: #f5fbff; font-size: 28ui; }
 .game-help { color: #c5d4e8; font-size: 18ui; margin-top: 6ui; }
+.game-crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 24ui;
+  height: 24ui;
+  margin-left: -12ui;
+  margin-top: -12ui;
+  color: #f5fbff;
+  font-size: 28ui;
+}
