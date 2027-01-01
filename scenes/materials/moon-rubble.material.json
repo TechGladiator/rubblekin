@@ -1,0 +1,6 @@
+{
+  "baseColorTexture": "grey_dust_moon_rubble_cube",
+  "roughness": 0.9,
+  "metallic": 0,
+  "filter": "nearest"
+}

@@ -13,6 +13,8 @@ const SHOT_R = 3.2
 const BLAST_R = 6.5
 const MESH_PER_TICK = 1
 const COLLIDER_PER_TICK = 1
+const DEBRIS_CAP = 18
+const R2 = RADIUS * RADIUS
 
 /** Mouse look: degrees per pixel. Stick look uses LOOK_STICK_DEG at full deflection. */
 const LOOK_SENSITIVITY = 0.1
@@ -50,6 +52,8 @@ type VoxelState = {
   up: Vec3
   tangentForward: Vec3
   feet: Vec3
+  debris: string[]
+  debrisSerial: number
 }
 
 function at(x: number, y: number, z: number): number {
@@ -125,11 +129,31 @@ function carveSphere(state: VoxelState, wx: number, wy: number, wz: number, radi
   return dirty
 }
 
-function meshChunk(voxels: Uint8Array, cx: number, cy: number, cz: number): SpawnMesh | null {
-  const positions: number[] = []
-  const normals: number[] = []
-  const colors: number[] = []
-  const indices: number[] = []
+type MeshBuf = {
+  positions: number[]
+  normals: number[]
+  colors: number[]
+  uvs: number[]
+  indices: number[]
+}
+
+function emptyMesh(): MeshBuf {
+  return { positions: [], normals: [], colors: [], uvs: [], indices: [] }
+}
+
+function finishMesh(buf: MeshBuf): SpawnMesh | null {
+  if (buf.indices.length === 0) return null
+  return { positions: buf.positions, normals: buf.normals, colors: buf.colors, uvs: buf.uvs, indices: buf.indices }
+}
+
+function originallySolid(x: number, y: number, z: number): boolean {
+  return x * x + y * y + z * z <= R2
+}
+
+function meshChunk(voxels: Uint8Array, cx: number, cy: number, cz: number): { collider: SpawnMesh | null; surface: SpawnMesh | null; inner: SpawnMesh | null } {
+  const collider = emptyMesh()
+  const surface = emptyMesh()
+  const inner = emptyMesh()
   const x0 = cx * CHUNK - ORIGIN
   const y0 = cy * CHUNK - ORIGIN
   const z0 = cz * CHUNK - ORIGIN
@@ -148,24 +172,21 @@ function meshChunk(voxels: Uint8Array, cx: number, cy: number, cz: number): Spaw
         const solidNy = y - 1 >= -ORIGIN && voxels[i - GRID] === 1
         const solidPz = z + 1 < GRID - ORIGIN && voxels[i + GRID * GRID] === 1
         const solidNz = z - 1 >= -ORIGIN && voxels[i - GRID * GRID] === 1
-        if (!solidPx) addFace(positions, normals, colors, indices, x, y, z, 1, 0, 0, cr, cg, cb, 1, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1)
-        if (!solidNx) addFace(positions, normals, colors, indices, x, y, z, -1, 0, 0, cr, cg, cb, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 0, 0)
-        if (!solidPy) addFace(positions, normals, colors, indices, x, y, z, 0, 1, 0, cr, cg, cb, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0)
-        if (!solidNy) addFace(positions, normals, colors, indices, x, y, z, 0, -1, 0, cr, cg, cb, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1)
-        if (!solidPz) addFace(positions, normals, colors, indices, x, y, z, 0, 0, 1, cr, cg, cb, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1)
-        if (!solidNz) addFace(positions, normals, colors, indices, x, y, z, 0, 0, -1, cr, cg, cb, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0)
+        if (!solidPx) addSplitFace(collider, originallySolid(x + 1, y, z) ? inner : surface, x, y, z, 1, 0, 0, cr, cg, cb, 1, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1)
+        if (!solidNx) addSplitFace(collider, originallySolid(x - 1, y, z) ? inner : surface, x, y, z, -1, 0, 0, cr, cg, cb, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 0, 0)
+        if (!solidPy) addSplitFace(collider, originallySolid(x, y + 1, z) ? inner : surface, x, y, z, 0, 1, 0, cr, cg, cb, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0)
+        if (!solidNy) addSplitFace(collider, originallySolid(x, y - 1, z) ? inner : surface, x, y, z, 0, -1, 0, cr, cg, cb, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1)
+        if (!solidPz) addSplitFace(collider, originallySolid(x, y, z + 1) ? inner : surface, x, y, z, 0, 0, 1, cr, cg, cb, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1)
+        if (!solidNz) addSplitFace(collider, originallySolid(x, y, z - 1) ? inner : surface, x, y, z, 0, 0, -1, cr, cg, cb, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0)
       }
     }
   }
-  if (indices.length === 0) return null
-  return { positions, normals, colors, indices }
+  return { collider: finishMesh(collider), surface: finishMesh(surface), inner: finishMesh(inner) }
 }
 
-function addFace(
-  positions: number[],
-  normals: number[],
-  colors: number[],
-  indices: number[],
+function addSplitFace(
+  collider: MeshBuf,
+  visual: MeshBuf,
   x: number,
   y: number,
   z: number,
@@ -188,16 +209,45 @@ function addFace(
   dy: number,
   dz: number,
 ): void {
-  const base = positions.length / 3
-  positions.push(CX + (x + ax) * VOXEL, CY + (y + ay) * VOXEL, CZ + (z + az) * VOXEL)
-  positions.push(CX + (x + bx) * VOXEL, CY + (y + by) * VOXEL, CZ + (z + bz) * VOXEL)
-  positions.push(CX + (x + cx) * VOXEL, CY + (y + cy) * VOXEL, CZ + (z + cz) * VOXEL)
-  positions.push(CX + (x + dx) * VOXEL, CY + (y + dy) * VOXEL, CZ + (z + dz) * VOXEL)
+  addFace(collider, x, y, z, nx, ny, nz, cr, cg, cb, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz)
+  addFace(visual, x, y, z, nx, ny, nz, 1, 1, 1, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz)
+}
+
+function addFace(
+  buf: MeshBuf,
+  x: number,
+  y: number,
+  z: number,
+  nx: number,
+  ny: number,
+  nz: number,
+  cr: number,
+  cg: number,
+  cb: number,
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+  cx: number,
+  cy: number,
+  cz: number,
+  dx: number,
+  dy: number,
+  dz: number,
+): void {
+  const base = buf.positions.length / 3
+  buf.positions.push(CX + (x + ax) * VOXEL, CY + (y + ay) * VOXEL, CZ + (z + az) * VOXEL)
+  buf.positions.push(CX + (x + bx) * VOXEL, CY + (y + by) * VOXEL, CZ + (z + bz) * VOXEL)
+  buf.positions.push(CX + (x + cx) * VOXEL, CY + (y + cy) * VOXEL, CZ + (z + cz) * VOXEL)
+  buf.positions.push(CX + (x + dx) * VOXEL, CY + (y + dy) * VOXEL, CZ + (z + dz) * VOXEL)
+  buf.uvs.push(0, 0, 1, 0, 1, 1, 0, 1)
   for (let i = 0; i < 4; i++) {
-    normals.push(nx, ny, nz)
-    colors.push(cr, cg, cb, 1)
+    buf.normals.push(nx, ny, nz)
+    buf.colors.push(cr, cg, cb, 1)
   }
-  indices.push(base, base + 1, base + 2, base, base + 2, base + 3)
+  buf.indices.push(base, base + 1, base + 2, base, base + 2, base + 3)
 }
 
 function chunkCenter(key: string): [number, number, number] {
@@ -239,44 +289,63 @@ function enqueue(queue: string[], key: string): void {
   if (queue.indexOf(key) < 0) queue.push(key)
 }
 
+function visualIds(key: string): [string, string] {
+  return [key + "_s", key + "_i"]
+}
+
 function hideChunk(ctx: any, key: string): void {
-  const ent = ctx.world.find(key)
-  if (ent) ent.set("mesh", { visible: false })
+  for (const id of visualIds(key)) {
+    const ent = ctx.world.find(id)
+    if (ent) ent.set("mesh", { visible: false })
+  }
+}
+
+function dropVisual(ctx: any, id: string): void {
+  const ent = ctx.world.find(id)
+  if (ent) ent.despawn()
 }
 
 function dropChunk(ctx: any, key: string): void {
-  const ent = ctx.world.find(key)
-  if (ent) ent.despawn()
+  dropVisual(ctx, key)
+  dropVisual(ctx, key + "_s")
+  dropVisual(ctx, key + "_i")
   const live = ctx.state.chunks as string[]
   const i = live.indexOf(key)
   if (i >= 0) live.splice(i, 1)
 }
 
 function spawnChunk(ctx: any, key: string, like: string, mesh: SpawnMesh): void {
-  dropChunk(ctx, key)
+  dropVisual(ctx, key)
   ctx.world.spawn({ like, id: key, position: [0, 0, 0], mesh })
-  ;(ctx.state.chunks as string[]).push(key)
+}
+
+function spawnVisual(ctx: any, id: string, like: string, mesh: SpawnMesh | null): void {
+  dropVisual(ctx, id)
+  if (!mesh) return
+  ctx.world.spawn({ like, id, position: [0, 0, 0], mesh })
 }
 
 function remeshOne(ctx: any, key: string): void {
   const parts = key.split("_")
   const mesh = meshChunk(ctx.state.voxels as Uint8Array, Number(parts[1]), Number(parts[2]), Number(parts[3]))
-  if (!mesh) {
+  if (!mesh.collider) {
     dropChunk(ctx, key)
     return
   }
-  spawnChunk(ctx, key, "chunk-visual", mesh)
+  spawnVisual(ctx, key + "_s", "chunk-visual", mesh.surface)
+  spawnVisual(ctx, key + "_i", "chunk-visual-inner", mesh.inner)
+  if ((ctx.state.chunks as string[]).indexOf(key) < 0) (ctx.state.chunks as string[]).push(key)
   enqueue(ctx.state.colliderQueue as string[], key)
 }
 
 function collideOne(ctx: any, key: string): void {
   const parts = key.split("_")
   const mesh = meshChunk(ctx.state.voxels as Uint8Array, Number(parts[1]), Number(parts[2]), Number(parts[3]))
-  if (!mesh) {
+  if (!mesh.collider) {
     dropChunk(ctx, key)
     return
   }
-  spawnChunk(ctx, key, "chunk-proto", mesh)
+  spawnChunk(ctx, key, "chunk-proto", mesh.collider)
 }
 
 function queuesBusy(state: VoxelState): boolean {
@@ -346,7 +415,38 @@ function blastPoints(count: number): Array<[number, number, number]> {
   return pts
 }
 
-function queueCarve(ctx: any, dirty: Set<string>, label: string): void {
+function playSound(ctx: any, id: string): void {
+  if (ctx.audio) ctx.audio.play(id)
+}
+
+function spawnDebris(ctx: any, at: Vec3): void {
+  const state = ctx.state as VoxelState
+  const offsets: Vec3[] = [
+    [0.2, 0.15, 0.1],
+    [-0.18, 0.22, 0.12],
+    [0.08, 0.28, -0.16],
+  ]
+  for (const offset of offsets) {
+    if (state.debris.length >= DEBRIS_CAP) {
+      const old = state.debris.shift()
+      if (old) {
+        const ent = ctx.world.find(old)
+        if (ent) ent.despawn()
+      }
+    }
+    state.debrisSerial += 1
+    const id = "debris_" + state.debrisSerial
+    ctx.world.spawn({
+      like: "debris-proto",
+      id,
+      position: [at[0] + offset[0], at[1] + offset[1], at[2] + offset[2]],
+    })
+    state.debris.push(id)
+  }
+  playSound(ctx, "rubble_fall")
+}
+
+function queueCarve(ctx: any, dirty: Set<string>, label: string, at?: Vec3): void {
   const state = ctx.state as VoxelState
   for (const key of dirty) {
     hideChunk(ctx, key)
@@ -357,6 +457,9 @@ function queueCarve(ctx: any, dirty: Set<string>, label: string): void {
   state.carves += 1
   state.carveTicks = 1
   state.label = label
+  playSound(ctx, "explosion")
+  playSound(ctx, "rock_crack")
+  if (at) spawnDebris(ctx, at)
   showStats(ctx, "Remeshing  " + state.meshQueue.length + " mesh  " + state.colliderQueue.length + " collider")
 }
 
@@ -367,7 +470,7 @@ function explodeAt(ctx: any, points: Array<[number, number, number]>, label: str
     const carved = carveSphere(state, p[0], p[1], p[2], BLAST_R)
     for (const key of carved) dirty.add(key)
   }
-  queueCarve(ctx, dirty, label)
+  queueCarve(ctx, dirty, label, points[0])
 }
 
 function showStats(ctx: any, line: string): void {
@@ -698,6 +801,8 @@ export default {
     ctx.state.up = [0, 1, 0]
     ctx.state.tangentForward = [0, 0, -1]
     ctx.state.feet = [0, 22.4, 0]
+    ctx.state.debris = []
+    ctx.state.debrisSerial = 0
     if (ctx.controller) ctx.controller.gravityScale = 0
     if (ctx.input) ctx.input.freeCursor(true)
     showStats(ctx, "Building voxel sphere")
@@ -718,6 +823,10 @@ export default {
         if (proto) proto.set("mesh", { visible: false })
         const visual = ctx.world.find("chunk-visual")
         if (visual) visual.set("mesh", { visible: false })
+        const innerVisual = ctx.world.find("chunk-visual-inner")
+        if (innerVisual) innerVisual.set("mesh", { visible: false })
+        const debrisProto = ctx.world.find("debris-proto")
+        if (debrisProto) debrisProto.set("mesh", { visible: false })
         state.label = "Ready"
         showStats(ctx, "Ready  chunks " + state.chunks.length)
         tickPlayer(ctx, state)
@@ -735,12 +844,15 @@ export default {
     tickPlayer(ctx, state)
     const input = ctx.input
     if (!input) return
+    if (input.pressed("pause")) playSound(ctx, "ui_pause")
+    if (input.pressed("wake")) playSound(ctx, "wake")
     if (wasCaptured && state.captured && input.pressed("fire") && !queuesBusy(state)) {
       ctx.log("fire", { yaw: Math.atan2(state.tangentForward[0], -state.tangentForward[2]), pitch: state.pitch })
+      playSound(ctx, "gun_shot")
       const atHit = aimShot(ctx)
       if (atHit) {
         const dirty = carveSphere(state, atHit[0], atHit[1], atHit[2], SHOT_R)
-        queueCarve(ctx, dirty, "Shot")
+        queueCarve(ctx, dirty, "Shot", atHit)
       } else {
         ctx.log("fire-miss", {})
         showStats(ctx, "Shot missed")
