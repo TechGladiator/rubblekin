@@ -71,7 +71,19 @@
             "kind": "axis2",
             "mouse": "delta",
             "gamepad": "right-stick",
-            "sensitivity": 0.1
+            "sensitivity": 1
+          },
+          "pause": {
+            "kind": "button",
+            "keys": [
+              "P"
+            ]
+          },
+          "unlock": {
+            "kind": "button",
+            "keys": [
+              "Escape"
+            ]
           },
           "move": {
             "kind": "axis2",
@@ -137,8 +149,8 @@
       "transform": {
         "position": [
           0,
-          0,
-          22
+          22.4,
+          0
         ],
         "rotation": [
           0,
@@ -184,10 +196,9 @@
       "components": [
         {
           "type": "camera",
-          "kind": "first-person",
+          "kind": "fixed",
           "fov": 90,
-          "primary": true,
-          "target": "player"
+          "primary": true
         }
       ]
     },
@@ -245,8 +256,8 @@
       "transform": {
         "position": [
           0,
-          0,
-          22
+          22.4,
+          0
         ],
         "rotation": [
           0,
@@ -276,18 +287,13 @@
           "kind": "player",
           "speed": 6,
           "jump": 1.2,
-          "input": "auto"
+          "gravity": 0,
+          "input": "script"
         },
         {
           "type": "script",
           "module": "behaviors/voxels",
-          "props": {
-            "camera": {
-              "bob": false,
-              "eyeHeight": 1.65,
-              "kind": "first-person"
-            }
-          }
+          "props": {}
         }
       ]
     },
