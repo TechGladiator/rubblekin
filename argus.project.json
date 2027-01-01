@@ -1,0 +1,18 @@
+{
+  "application": {
+    "displayName": "GameJamProject",
+    "executableName": "gamejamproject",
+    "icon": "assets/app-icon.png",
+    "id": "dev.argus.gamejamproject",
+    "version": "0.1.0"
+  },
+  "engineVersion": "0.9",
+  "projectId": "2ba5ccfa-5611-4c9a-9ceb-4422b365963f",
+  "schemaVersion": 1,
+  "settings": {
+    "ui": {
+      "defaultLocale": "en"
+    }
+  },
+  "startupScene": "scenes/main.scene.json"
+}

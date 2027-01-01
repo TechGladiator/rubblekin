@@ -1,0 +1,12 @@
+.game-status {
+  position: absolute;
+  top: 36ui;
+  left: 42ui;
+  width: 520ui;
+  padding: 16ui 22ui;
+  flex-direction: column;
+  border-radius: 14ui;
+  background-color: #101929ed;
+}
+.game-score { color: #f5fbff; font-size: 28ui; }
+.game-help { color: #c5d4e8; font-size: 18ui; margin-top: 6ui; }

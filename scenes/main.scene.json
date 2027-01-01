@@ -1,0 +1,365 @@
+{
+  "version": 1.0,
+  "meta": {
+    "name": "RUBBLEKIN voxel test",
+    "genre": "first-person",
+    "bounds": {
+      "min": [
+        -250.0,
+        -50.0,
+        -250.0
+      ],
+      "max": [
+        250.0,
+        150.0,
+        250.0
+      ]
+    },
+    "budgets": {
+      "triangles": 2000000.0,
+      "drawCalls": 2000.0,
+      "textureMB": 512.0,
+      "dynamicBodies": 64.0
+    },
+    "environment": {
+      "ambient": 0.45
+    },
+    "strings": {},
+    "input": {
+      "contexts": {
+        "gameplay": {
+          "burst1": {
+            "kind": "button",
+            "keys": [
+              "1"
+            ]
+          },
+          "burst10": {
+            "kind": "button",
+            "keys": [
+              "0"
+            ]
+          },
+          "burst5": {
+            "kind": "button",
+            "keys": [
+              "5"
+            ]
+          },
+          "explode": {
+            "kind": "button",
+            "keys": [
+              "E"
+            ]
+          },
+          "fire": {
+            "kind": "button",
+            "keys": [
+              "Control",
+              "F"
+            ],
+            "mouse": "left"
+          },
+          "jump": {
+            "kind": "button",
+            "keys": [
+              "Space"
+            ],
+            "gamepad": "south"
+          },
+          "look": {
+            "kind": "axis2",
+            "mouse": "delta",
+            "gamepad": "right-stick",
+            "sensitivity": 0.1
+          },
+          "move": {
+            "kind": "axis2",
+            "keys": [
+              "W",
+              "A",
+              "S",
+              "D"
+            ],
+            "gamepad": "left-stick"
+          },
+          "sprint": {
+            "kind": "button",
+            "keys": [
+              "Shift"
+            ],
+            "gamepad": "left-thumb"
+          }
+        },
+        "menu": {
+          "uiActivate": {
+            "kind": "button",
+            "keys": [
+              "Return",
+              "Space"
+            ],
+            "gamepad": "south"
+          },
+          "uiBack": {
+            "kind": "button",
+            "keys": [
+              "Escape"
+            ],
+            "gamepad": "east"
+          },
+          "uiNavigate": {
+            "kind": "axis2",
+            "keys": [
+              "Up",
+              "Left",
+              "Down",
+              "Right"
+            ],
+            "gamepad": "dpad"
+          }
+        }
+      },
+      "active": "gameplay"
+    }
+  },
+  "assets": {
+    "cube": {
+      "kind": "glb",
+      "path": "builtin:cube",
+      "triangles": 12.0
+    }
+  },
+  "entities": [
+    {
+      "id": "spawn",
+      "name": "player spawn",
+      "tags": [],
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          22.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": [
+        {
+          "type": "spawn",
+          "for": "player"
+        }
+      ]
+    },
+    {
+      "id": "cam",
+      "name": "camera",
+      "tags": [],
+      "transform": {
+        "position": [
+          0.0,
+          3.0,
+          8.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": [
+        {
+          "type": "camera",
+          "kind": "first-person",
+          "fov": 90.0,
+          "primary": true,
+          "target": "player"
+        }
+      ]
+    },
+    {
+      "id": "floor",
+      "name": "floor",
+      "tags": [
+        "static"
+      ],
+      "transform": {
+        "position": [
+          0.0,
+          -0.25,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          80.0,
+          0.5,
+          80.0
+        ]
+      },
+      "components": [
+        {
+          "type": "mesh",
+          "asset": "cube",
+          "color": "#6E9A4B"
+        },
+        {
+          "type": "collider",
+          "shape": "box",
+          "size": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "type": "rigidbody",
+          "kind": "static"
+        }
+      ]
+    },
+    {
+      "id": "player",
+      "name": "player",
+      "tags": [
+        "player"
+      ],
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          22.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": [
+        {
+          "type": "collider",
+          "shape": "capsule",
+          "radius": 0.35,
+          "height": 1.8
+        },
+        {
+          "type": "rigidbody",
+          "kind": "kinematic"
+        },
+        {
+          "type": "controller",
+          "kind": "player",
+          "speed": 6.0,
+          "jump": 1.2,
+          "input": "auto"
+        },
+        {
+          "type": "script",
+          "module": "behaviors/voxels",
+          "props": {
+            "camera": {
+              "bob": false,
+              "eyeHeight": 1.65,
+              "kind": "first-person"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "chunk-proto",
+      "name": "chunk prototype",
+      "tags": [],
+      "transform": {
+        "position": [
+          0.0,
+          -40.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": [
+        {
+          "type": "mesh",
+          "asset": "cube",
+          "color": "#8A7460",
+          "colliderMode": "none"
+        },
+        {
+          "type": "collider",
+          "shape": "trimesh"
+        },
+        {
+          "type": "rigidbody",
+          "kind": "static"
+        }
+      ]
+    },
+    {
+      "id": "sun",
+      "name": "sun",
+      "tags": [],
+      "transform": {
+        "position": [
+          8.0,
+          24.0,
+          10.0
+        ],
+        "rotation": [
+          -0.4769,
+          0.2086,
+          0.0,
+          0.8538
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "components": [
+        {
+          "type": "light",
+          "kind": "directional",
+          "color": "#FFF1D6",
+          "intensity": 3.2
+        }
+      ]
+    }
+  ]
+}
