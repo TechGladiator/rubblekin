@@ -1,25 +1,25 @@
 {
-  "version": 1.0,
+  "version": 1,
   "meta": {
     "name": "RUBBLEKIN voxel test",
     "genre": "first-person",
     "bounds": {
       "min": [
-        -250.0,
-        -50.0,
-        -250.0
+        -250,
+        -50,
+        -250
       ],
       "max": [
-        250.0,
-        150.0,
-        250.0
+        250,
+        150,
+        250
       ]
     },
     "budgets": {
-      "triangles": 2000000.0,
-      "drawCalls": 2000.0,
-      "textureMB": 512.0,
-      "dynamicBodies": 64.0
+      "triangles": 2000000,
+      "drawCalls": 2000,
+      "textureMB": 512,
+      "dynamicBodies": 64
     },
     "environment": {
       "ambient": 0.45
@@ -126,7 +126,7 @@
     "cube": {
       "kind": "glb",
       "path": "builtin:cube",
-      "triangles": 12.0
+      "triangles": 12
     }
   },
   "entities": [
@@ -136,20 +136,20 @@
       "tags": [],
       "transform": {
         "position": [
-          0.0,
-          0.0,
-          22.0
+          0,
+          0,
+          22
         ],
         "rotation": [
-          0.0,
-          0.0,
-          0.0,
-          1.0
+          0,
+          0,
+          0,
+          1
         ],
         "scale": [
-          1.0,
-          1.0,
-          1.0
+          1,
+          1,
+          1
         ]
       },
       "components": [
@@ -165,27 +165,27 @@
       "tags": [],
       "transform": {
         "position": [
-          0.0,
-          3.0,
-          8.0
+          0,
+          3,
+          8
         ],
         "rotation": [
-          0.0,
-          0.0,
-          0.0,
-          1.0
+          0,
+          0,
+          0,
+          1
         ],
         "scale": [
-          1.0,
-          1.0,
-          1.0
+          1,
+          1,
+          1
         ]
       },
       "components": [
         {
           "type": "camera",
           "kind": "first-person",
-          "fov": 90.0,
+          "fov": 90,
           "primary": true,
           "target": "player"
         }
@@ -199,20 +199,20 @@
       ],
       "transform": {
         "position": [
-          0.0,
+          0,
           -0.25,
-          0.0
+          0
         ],
         "rotation": [
-          0.0,
-          0.0,
-          0.0,
-          1.0
+          0,
+          0,
+          0,
+          1
         ],
         "scale": [
-          80.0,
+          80,
           0.5,
-          80.0
+          80
         ]
       },
       "components": [
@@ -225,9 +225,9 @@
           "type": "collider",
           "shape": "box",
           "size": [
-            1.0,
-            1.0,
-            1.0
+            1,
+            1,
+            1
           ]
         },
         {
@@ -244,20 +244,20 @@
       ],
       "transform": {
         "position": [
-          0.0,
-          0.0,
-          22.0
+          0,
+          0,
+          22
         ],
         "rotation": [
-          0.0,
-          0.0,
-          0.0,
-          1.0
+          0,
+          0,
+          0,
+          1
         ],
         "scale": [
-          1.0,
-          1.0,
-          1.0
+          1,
+          1,
+          1
         ]
       },
       "components": [
@@ -274,7 +274,7 @@
         {
           "type": "controller",
           "kind": "player",
-          "speed": 6.0,
+          "speed": 6,
           "jump": 1.2,
           "input": "auto"
         },
@@ -297,20 +297,20 @@
       "tags": [],
       "transform": {
         "position": [
-          0.0,
-          -40.0,
-          0.0
+          0,
+          -40,
+          0
         ],
         "rotation": [
-          0.0,
-          0.0,
-          0.0,
-          1.0
+          0,
+          0,
+          0,
+          1
         ],
         "scale": [
-          1.0,
-          1.0,
-          1.0
+          1,
+          1,
+          1
         ]
       },
       "components": [
@@ -336,20 +336,20 @@
       "tags": [],
       "transform": {
         "position": [
-          8.0,
-          24.0,
-          10.0
+          8,
+          24,
+          10
         ],
         "rotation": [
           -0.4769,
           0.2086,
-          0.0,
+          0,
           0.8538
         ],
         "scale": [
-          1.0,
-          1.0,
-          1.0
+          1,
+          1,
+          1
         ]
       },
       "components": [
@@ -358,6 +358,37 @@
           "kind": "directional",
           "color": "#FFF1D6",
           "intensity": 3.2
+        }
+      ]
+    },
+    {
+      "id": "chunk-visual",
+      "name": "chunk visual prototype",
+      "tags": [],
+      "transform": {
+        "position": [
+          0,
+          -40,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": [
+        {
+          "type": "mesh",
+          "asset": "cube",
+          "color": "#8A7460",
+          "colliderMode": "none"
         }
       ]
     }
