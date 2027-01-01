@@ -1,0 +1,30 @@
+# Build output
+dist/
+out/
+
+# Dependencies and caches
+node_modules/
+.vite/
+.cache/
+*.tsbuildinfo
+
+# Logs
+*.log
+logs/
+
+# Local Talos / Argus MCP and agent state
+.argus/
+
+# Secrets and local env
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+credentials.json
+secrets.json
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini

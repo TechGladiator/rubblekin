@@ -2,53 +2,72 @@
 
 RUBBLEKIN is a first-person shooter for the AI Game Jam 2027. You fight on small, fully destructible voxel planetoids with a sci-fi gun, and the rubble you blast loose can be woken into stone allies that fight beside you, then crumble back into rubble.
 
-This branch is a grey-box **Three.js engine check**: one destructible voxel planetoid, spherical gravity, first-person movement, carving shots, pooled rubble, wake-to-ally placeholders, simple enemies, and a pixel-style low-resolution render.
+This repository is the **Talos Engine 0.9.1** project. The current scene is a grey-box voxel check: one destructible sphere of 0.25 m voxels in 16×16×16 chunks, first-person movement, carving shots, and 1 / 5 / 10 simultaneous explosions. The earlier Three.js engine check lives on the `fallback/threejs` branch.
 
-## Run
+## Requirements
+
+- Talos Engine **0.9.1** (Hub + editor)
+- The matching **export-web 0.9.1** add-on, installed through Hub, to build the browser player
+- A GPU and browser with **WebGPU** for the web build
+
+## Open and run
+
+1. Install Talos 0.9.1 from Hub.
+2. Open this folder as a Talos project (`argus.project.json`). The startup scene is `scenes/main.scene.json`.
+3. Press Play in the editor.
+
+You can also validate and export from the engine CLI that ships with the editor:
 
 ```bash
-npm install
-npm run dev
+engine project validate . 
+engine export . --target native
 ```
 
-Then open the local URL Vite prints (default `http://127.0.0.1:5173`).
+The native player is written under `dist/`.
+
+### Controls
+
+- WASD move, mouse look, Space jump, Shift sprint
+- Left click, Ctrl, or F carves a small sphere of voxels
+- E or 1 explodes once on the sphere surface
+- 5 explodes five times at once
+- 0 explodes ten times at once
+
+The HUD shows build progress and the last remesh time.
+
+## Export for the web
+
+Install the **export-web 0.9.1** add-on in Hub, then:
 
 ```bash
-npm run build    # tsc + production bundle
-npm run preview  # serve the production build
-npm run perf     # build, then headless 1/5/10 explosion measurement → PERF.md
+engine export . --target web
 ```
 
-## Controls
+That writes a static folder to `dist/web/`. Serve that folder over HTTP from `http://127.0.0.1`. Opening `index.html` from disk will not work.
 
-- Click the canvas to lock the mouse; Esc unlocks
-- WASD move, mouse look, Space jump
-- Left click shoots and carves a small sphere of voxels
-- E wakes nearby resting rubble into stone allies (cap 6, ~20 s lifetime, short cooldown)
-- 1 / 2 / 3 trigger 1 / 5 / 10 simultaneous explosions at random surface points
-- F3 toggles the debug readout
-- URL flags: `?boom=1`, `?boom=5`, `?boom=10`, `?autostart=1`, `?perf=1`
+For threaded play, send these headers on every file:
 
-The debug readout shows average FPS, 1% low FPS, worst frame time, remesh time per chunk, and rubble/ally counts. The same numbers are written to the console.
+- `Cross-Origin-Opener-Policy: same-origin`
+- `Cross-Origin-Embedder-Policy: require-corp`
 
-## Engine notes
+Without those headers the same export still runs on one thread. See `dist/web/README-hosting.txt` after an export.
 
-- Planetoid radius is about 40 voxels, stored in 16×16×16 chunks, with seeded noise hills and craters
-- Gravity pulls toward the planetoid center; the camera rolls so down stays under the player
-- Dirty chunks (and neighbors when a hole touches a border) are greedy-meshed in Web Workers
-- Rubble uses a fixed instanced pool; allies and enemies are placeholder block figures
-- The scene is drawn to a 480×270 target and scaled up with nearest filtering
+## Project layout
 
-## Libraries
+| Path | Role |
+| --- | --- |
+| `argus.project.json` | Talos project manifest (engine 0.9.1) |
+| `scenes/main.scene.json` | Voxel-sphere test scene |
+| `scenes/behaviors/voxels.ts` | Chunked voxel carve / remesh behaviour |
+| `ui/screens/hud.tsx`, `ui/styles/hud.css` | HUD |
+| `assets/app-icon.png` | Application icon |
 
-| Library | Version | License |
+## Credits
+
+| Piece | Role | License |
 | --- | --- | --- |
-| [Three.js](https://threejs.org/) | 0.188.0 | MIT |
-| [Vite](https://vitejs.dev/) | 8.4.6 | MIT |
-| [TypeScript](https://www.typescriptlang.org/) | 7.1.2 | Apache-2.0 |
-| [Playwright](https://playwright.dev/) | 1.66.1 | Apache-2.0 |
-| [@types/three](https://www.npmjs.com/package/@types/three) | 0.188.0 | MIT |
+| Talos Engine 0.9.1 | Runtime, editor, native and web players | See the Talos install / Hub notices |
+| export-web 0.9.1 add-on | Browser player | See Hub add-on notices |
+| Inter | UI font bundled by the Talos web player | SIL Open Font License 1.1 |
 
-## License
-
-The source code is released under the [MIT License](LICENSE).
+Game source in this repository is released under the [MIT License](LICENSE).
