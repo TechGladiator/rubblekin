@@ -101,6 +101,12 @@
               "Shift"
             ],
             "gamepad": "left-thumb"
+          },
+          "wake": {
+            "kind": "button",
+            "keys": [
+              "Q"
+            ]
           }
         },
         "menu": {
@@ -132,6 +138,9 @@
         }
       },
       "active": "gameplay"
+    },
+    "render": {
+      "filter": "nearest"
     }
   },
   "assets": {
@@ -139,6 +148,130 @@
       "kind": "glb",
       "path": "builtin:cube",
       "triangles": 12
+    },
+    "explosion": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/explosion.wav"
+    },
+    "gun_shot": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/gun_shot.wav"
+    },
+    "rock_crack": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/rock_crack.wav"
+    },
+    "rubble_fall": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/rubble_fall.wav"
+    },
+    "ui_pause": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/ui_pause.wav"
+    },
+    "wake": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/wake.wav"
+    },
+    "bone_ruin_world_inner_rock": {
+      "kind": "texture",
+      "path": "assets/textures/bone_ruin_world_inner_rock.png"
+    },
+    "bone_ruin_world_rubble_cube": {
+      "kind": "texture",
+      "path": "assets/textures/bone_ruin_world_rubble_cube.png"
+    },
+    "bone_ruin_world_ruin_stone": {
+      "kind": "texture",
+      "path": "assets/textures/bone_ruin_world_ruin_stone.png"
+    },
+    "bone_ruin_world_surface_rock": {
+      "kind": "texture",
+      "path": "assets/textures/bone_ruin_world_surface_rock.png"
+    },
+    "crystal_world_inner_rock": {
+      "kind": "texture",
+      "path": "assets/textures/crystal_world_inner_rock.png"
+    },
+    "crystal_world_rubble_cube": {
+      "kind": "texture",
+      "path": "assets/textures/crystal_world_rubble_cube.png"
+    },
+    "crystal_world_ruin_stone": {
+      "kind": "texture",
+      "path": "assets/textures/crystal_world_ruin_stone.png"
+    },
+    "crystal_world_surface_rock": {
+      "kind": "texture",
+      "path": "assets/textures/crystal_world_surface_rock.png"
+    },
+    "finale_inner_rock": {
+      "kind": "texture",
+      "path": "assets/textures/finale_inner_rock.png"
+    },
+    "finale_rubble_cube": {
+      "kind": "texture",
+      "path": "assets/textures/finale_rubble_cube.png"
+    },
+    "finale_ruin_stone": {
+      "kind": "texture",
+      "path": "assets/textures/finale_ruin_stone.png"
+    },
+    "finale_surface_rock": {
+      "kind": "texture",
+      "path": "assets/textures/finale_surface_rock.png"
+    },
+    "grey_dust_moon_inner_rock": {
+      "kind": "texture",
+      "path": "assets/textures/grey_dust_moon_inner_rock.png"
+    },
+    "grey_dust_moon_rubble_cube": {
+      "kind": "texture",
+      "path": "assets/textures/grey_dust_moon_rubble_cube.png"
+    },
+    "grey_dust_moon_ruin_stone": {
+      "kind": "texture",
+      "path": "assets/textures/grey_dust_moon_ruin_stone.png"
+    },
+    "grey_dust_moon_surface_rock": {
+      "kind": "texture",
+      "path": "assets/textures/grey_dust_moon_surface_rock.png"
+    },
+    "rubblekin_stone": {
+      "kind": "texture",
+      "path": "assets/textures/rubblekin_stone.png"
+    },
+    "rubble_wake_shimmer_00": {
+      "kind": "texture",
+      "path": "assets/textures/rubble_wake_shimmer_00.png"
+    },
+    "rubble_wake_shimmer_01": {
+      "kind": "texture",
+      "path": "assets/textures/rubble_wake_shimmer_01.png"
+    },
+    "rubble_wake_shimmer_02": {
+      "kind": "texture",
+      "path": "assets/textures/rubble_wake_shimmer_02.png"
+    },
+    "rubble_wake_shimmer_03": {
+      "kind": "texture",
+      "path": "assets/textures/rubble_wake_shimmer_03.png"
+    },
+    "rubble_wake_shimmer_sheet": {
+      "kind": "texture",
+      "path": "assets/textures/rubble_wake_shimmer_sheet.png"
+    },
+    "moon-surface": {
+      "kind": "material",
+      "path": "materials/moon-surface.material.json"
+    },
+    "moon-inner": {
+      "kind": "material",
+      "path": "materials/moon-inner.material.json"
+    },
+    "moon-rubble": {
+      "kind": "material",
+      "path": "materials/moon-rubble.material.json"
     }
   },
   "entities": [
@@ -324,7 +457,8 @@
           "type": "mesh",
           "asset": "cube",
           "color": "#8A7460",
-          "colliderMode": "none"
+          "colliderMode": "none",
+          "material": "moon-inner"
         },
         {
           "type": "collider",
@@ -394,6 +528,69 @@
           "type": "mesh",
           "asset": "cube",
           "color": "#8A7460",
+          "colliderMode": "none",
+          "material": "moon-surface"
+        }
+      ]
+    },
+    {
+      "id": "chunk-visual-inner",
+      "name": "chunk inner visual prototype",
+      "tags": [],
+      "transform": {
+        "position": [
+          0,
+          -40,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": [
+        {
+          "type": "mesh",
+          "asset": "cube",
+          "material": "moon-inner",
+          "colliderMode": "none"
+        }
+      ]
+    },
+    {
+      "id": "debris-proto",
+      "name": "rubble debris prototype",
+      "tags": [],
+      "transform": {
+        "position": [
+          0,
+          -42,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.35,
+          0.35,
+          0.35
+        ]
+      },
+      "components": [
+        {
+          "type": "mesh",
+          "asset": "cube",
+          "material": "moon-rubble",
           "colliderMode": "none"
         }
       ]

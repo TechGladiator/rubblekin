@@ -61,6 +61,9 @@ Without those headers the same export still runs on one thread. See `dist/web/RE
 | `scenes/behaviors/voxels.ts` | Chunked voxel carve / remesh behaviour |
 | `ui/screens/hud.tsx`, `ui/styles/hud.css` | HUD |
 | `assets/app-icon.png` | Application icon |
+| `assets/audio/sfx/` | Code-generated sound effects |
+| `assets/textures/` | Code-generated 32×32 pixel textures |
+| `tools/assetgen/` | Standard-library scripts that generate those assets |
 
 ## Credits
 
@@ -69,5 +72,6 @@ Without those headers the same export still runs on one thread. See `dist/web/RE
 | Talos Engine 0.9.1 | Runtime, editor, native and web players | See the Talos install / Hub notices |
 | export-web 0.9.1 add-on | Browser player | See Hub add-on notices |
 | Inter | UI font bundled by the Talos web player | SIL Open Font License 1.1 |
+| RUBBLEKIN audio and textures | Game sound effects and pixel textures | Code-generated for RUBBLEKIN with Python standard-library scripts in tools/assetgen (no AI image/audio models, no third-party assets) |
 
 Game source in this repository is released under the [MIT License](LICENSE).

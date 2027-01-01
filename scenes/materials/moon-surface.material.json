@@ -1,0 +1,6 @@
+{
+  "baseColorTexture": "grey_dust_moon_surface_rock",
+  "roughness": 0.92,
+  "metallic": 0,
+  "filter": "nearest"
+}
