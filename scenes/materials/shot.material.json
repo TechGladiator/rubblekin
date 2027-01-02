@@ -1,0 +1,6 @@
+{
+  "preset": "plastic",
+  "baseColor": [1, 0.45, 0.15, 1],
+  "emissive": [1, 0.45, 0.12],
+  "roughness": 0.3
+}

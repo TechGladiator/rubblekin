@@ -1,0 +1,6 @@
+{
+  "baseColorTexture": "grey_dust_moon_ruin_stone",
+  "roughness": 0.9,
+  "metallic": 0,
+  "filter": "nearest"
+}

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "meta": {
-    "name": "RUBBLEKIN voxel test",
+    "name": "RUBBLEKIN planetoid 1",
     "genre": "first-person",
     "bounds": {
       "min": [
@@ -28,28 +28,28 @@
     "input": {
       "contexts": {
         "gameplay": {
-          "burst1": {
-            "kind": "button",
-            "keys": [
-              "1"
-            ]
-          },
           "burst10": {
             "kind": "button",
             "keys": [
               "0"
             ]
           },
-          "burst5": {
+          "debugHud": {
             "kind": "button",
             "keys": [
-              "5"
+              "F3"
             ]
           },
-          "explode": {
+          "debugKill": {
             "kind": "button",
             "keys": [
-              "E"
+              "F5"
+            ]
+          },
+          "debugWarp": {
+            "kind": "button",
+            "keys": [
+              "F6"
             ]
           },
           "fire": {
@@ -76,13 +76,8 @@
           "pause": {
             "kind": "button",
             "keys": [
+              "Escape",
               "P"
-            ]
-          },
-          "unlock": {
-            "kind": "button",
-            "keys": [
-              "Escape"
             ]
           },
           "move": {
@@ -106,6 +101,12 @@
             "kind": "button",
             "keys": [
               "Q"
+            ]
+          },
+          "wake2": {
+            "kind": "button",
+            "keys": [
+              "E"
             ]
           }
         },
@@ -134,6 +135,13 @@
               "Right"
             ],
             "gamepad": "dpad"
+          },
+          "pause": {
+            "kind": "button",
+            "keys": [
+              "Escape",
+              "P"
+            ]
           }
         }
       },
@@ -157,6 +165,10 @@
       "kind": "audio",
       "path": "assets/audio/sfx/gun_shot.wav"
     },
+    "gun_overheat": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/gun_overheat.wav"
+    },
     "rock_crack": {
       "kind": "audio",
       "path": "assets/audio/sfx/rock_crack.wav"
@@ -165,61 +177,73 @@
       "kind": "audio",
       "path": "assets/audio/sfx/rubble_fall.wav"
     },
-    "ui_pause": {
-      "kind": "audio",
-      "path": "assets/audio/sfx/ui_pause.wav"
-    },
     "wake": {
       "kind": "audio",
       "path": "assets/audio/sfx/wake.wav"
     },
-    "bone_ruin_world_inner_rock": {
-      "kind": "texture",
-      "path": "assets/textures/bone_ruin_world_inner_rock.png"
+    "rubblekin_step": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/rubblekin_step.wav"
     },
-    "bone_ruin_world_rubble_cube": {
-      "kind": "texture",
-      "path": "assets/textures/bone_ruin_world_rubble_cube.png"
+    "rubblekin_punch": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/rubblekin_punch.wav"
     },
-    "bone_ruin_world_ruin_stone": {
-      "kind": "texture",
-      "path": "assets/textures/bone_ruin_world_ruin_stone.png"
+    "rubblekin_crumble": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/rubblekin_crumble.wav"
     },
-    "bone_ruin_world_surface_rock": {
-      "kind": "texture",
-      "path": "assets/textures/bone_ruin_world_surface_rock.png"
+    "enemy_shot": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/enemy_shot.wav"
     },
-    "crystal_world_inner_rock": {
-      "kind": "texture",
-      "path": "assets/textures/crystal_world_inner_rock.png"
+    "enemy_hit": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/enemy_hit.wav"
     },
-    "crystal_world_rubble_cube": {
-      "kind": "texture",
-      "path": "assets/textures/crystal_world_rubble_cube.png"
+    "enemy_die": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/enemy_die.wav"
     },
-    "crystal_world_ruin_stone": {
-      "kind": "texture",
-      "path": "assets/textures/crystal_world_ruin_stone.png"
+    "player_hurt": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/player_hurt.wav"
     },
-    "crystal_world_surface_rock": {
-      "kind": "texture",
-      "path": "assets/textures/crystal_world_surface_rock.png"
+    "player_down": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/player_down.wav"
     },
-    "finale_inner_rock": {
-      "kind": "texture",
-      "path": "assets/textures/finale_inner_rock.png"
+    "lose_sting": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/lose_sting.wav"
     },
-    "finale_rubble_cube": {
-      "kind": "texture",
-      "path": "assets/textures/finale_rubble_cube.png"
+    "pickup": {
+      "kind": "material",
+      "path": "materials/pickup.material.json"
     },
-    "finale_ruin_stone": {
-      "kind": "texture",
-      "path": "assets/textures/finale_ruin_stone.png"
+    "pickup_sfx": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/pickup.wav"
     },
-    "finale_surface_rock": {
-      "kind": "texture",
-      "path": "assets/textures/finale_surface_rock.png"
+    "objective": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/objective.wav"
+    },
+    "ship_takeoff": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/ship_takeoff.wav"
+    },
+    "ui_move": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/ui_move.wav"
+    },
+    "ui_select": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/ui_select.wav"
+    },
+    "ui_pause": {
+      "kind": "audio",
+      "path": "assets/audio/sfx/ui_pause.wav"
     },
     "grey_dust_moon_inner_rock": {
       "kind": "texture",
@@ -241,26 +265,6 @@
       "kind": "texture",
       "path": "assets/textures/rubblekin_stone.png"
     },
-    "rubble_wake_shimmer_00": {
-      "kind": "texture",
-      "path": "assets/textures/rubble_wake_shimmer_00.png"
-    },
-    "rubble_wake_shimmer_01": {
-      "kind": "texture",
-      "path": "assets/textures/rubble_wake_shimmer_01.png"
-    },
-    "rubble_wake_shimmer_02": {
-      "kind": "texture",
-      "path": "assets/textures/rubble_wake_shimmer_02.png"
-    },
-    "rubble_wake_shimmer_03": {
-      "kind": "texture",
-      "path": "assets/textures/rubble_wake_shimmer_03.png"
-    },
-    "rubble_wake_shimmer_sheet": {
-      "kind": "texture",
-      "path": "assets/textures/rubble_wake_shimmer_sheet.png"
-    },
     "moon-surface": {
       "kind": "material",
       "path": "materials/moon-surface.material.json"
@@ -272,6 +276,30 @@
     "moon-rubble": {
       "kind": "material",
       "path": "materials/moon-rubble.material.json"
+    },
+    "rubblekin-stone": {
+      "kind": "material",
+      "path": "materials/rubblekin-stone.material.json"
+    },
+    "ruin-stone": {
+      "kind": "material",
+      "path": "materials/ruin-stone.material.json"
+    },
+    "kin-eye": {
+      "kind": "material",
+      "path": "materials/kin-eye.material.json"
+    },
+    "raider": {
+      "kind": "material",
+      "path": "materials/raider.material.json"
+    },
+    "guardian": {
+      "kind": "material",
+      "path": "materials/guardian.material.json"
+    },
+    "shot": {
+      "kind": "material",
+      "path": "materials/shot.material.json"
     }
   },
   "entities": [
@@ -344,7 +372,7 @@
       "transform": {
         "position": [
           0,
-          -0.25,
+          -40,
           0
         ],
         "rotation": [
@@ -363,7 +391,7 @@
         {
           "type": "mesh",
           "asset": "cube",
-          "color": "#6E9A4B"
+          "color": "#1a1f18"
         },
         {
           "type": "collider",
@@ -426,6 +454,11 @@
         {
           "type": "script",
           "module": "behaviors/voxels",
+          "props": {}
+        },
+        {
+          "type": "script",
+          "module": "behaviors/loop",
           "props": {}
         }
       ]
@@ -591,6 +624,262 @@
           "type": "mesh",
           "asset": "cube",
           "material": "moon-rubble",
+          "colliderMode": "none"
+        }
+      ]
+    },
+    {
+      "id": "kin-body-proto",
+      "name": "rubblekin body",
+      "tags": [],
+      "transform": {
+        "position": [
+          0,
+          -42,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.55,
+          0.7,
+          0.4
+        ]
+      },
+      "components": [
+        {
+          "type": "mesh",
+          "asset": "cube",
+          "material": "rubblekin-stone",
+          "color": "#c8c0b0",
+          "colliderMode": "none"
+        }
+      ]
+    },
+    {
+      "id": "kin-head-proto",
+      "name": "rubblekin head",
+      "tags": [],
+      "transform": {
+        "position": [
+          0,
+          -42,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.42,
+          0.38,
+          0.38
+        ]
+      },
+      "components": [
+        {
+          "type": "mesh",
+          "asset": "cube",
+          "material": "rubblekin-stone",
+          "color": "#d8d0c0",
+          "colliderMode": "none"
+        }
+      ]
+    },
+    {
+      "id": "kin-eye-proto",
+      "name": "rubblekin eye",
+      "tags": [],
+      "transform": {
+        "position": [
+          0,
+          -42,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.1,
+          0.1,
+          0.08
+        ]
+      },
+      "components": [
+        {
+          "type": "mesh",
+          "asset": "cube",
+          "material": "kin-eye",
+          "color": "#7CFF6A",
+          "colliderMode": "none"
+        }
+      ]
+    },
+    {
+      "id": "raider-proto",
+      "name": "scrap raider",
+      "tags": [],
+      "transform": {
+        "position": [
+          0,
+          -42,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.7,
+          0.55,
+          0.9
+        ]
+      },
+      "components": [
+        {
+          "type": "mesh",
+          "asset": "cube",
+          "material": "raider",
+          "color": "#8aa0b8",
+          "colliderMode": "none"
+        }
+      ]
+    },
+    {
+      "id": "guardian-proto",
+      "name": "scrap guardian",
+      "tags": [],
+      "transform": {
+        "position": [
+          0,
+          -42,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.15,
+          0.9,
+          1.35
+        ]
+      },
+      "components": [
+        {
+          "type": "mesh",
+          "asset": "cube",
+          "material": "guardian",
+          "color": "#c45a48",
+          "colliderMode": "none"
+        }
+      ]
+    },
+    {
+      "id": "bolt-proto",
+      "name": "raider bolt",
+      "tags": [],
+      "transform": {
+        "position": [
+          0,
+          -42,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.18,
+          0.18,
+          0.18
+        ]
+      },
+      "components": [
+        {
+          "type": "mesh",
+          "asset": "cube",
+          "material": "shot",
+          "color": "#ff7a2a",
+          "colliderMode": "none"
+        }
+      ]
+    },
+    {
+      "id": "pickup-proto",
+      "name": "hull patch",
+      "tags": [],
+      "transform": {
+        "position": [
+          0,
+          -42,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.28,
+          0.28,
+          0.28
+        ]
+      },
+      "components": [
+        {
+          "type": "mesh",
+          "asset": "cube",
+          "material": "pickup",
+          "color": "#3dff9a",
+          "colliderMode": "none"
+        }
+      ]
+    },
+    {
+      "id": "ruin-proto",
+      "name": "heart ruin stone",
+      "tags": [],
+      "transform": {
+        "position": [
+          0,
+          -42,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          0.55,
+          0.55,
+          0.55
+        ]
+      },
+      "components": [
+        {
+          "type": "mesh",
+          "asset": "cube",
+          "material": "ruin-stone",
+          "color": "#b8b0a4",
           "colliderMode": "none"
         }
       ]

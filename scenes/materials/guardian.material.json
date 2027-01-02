@@ -1,0 +1,6 @@
+{
+  "preset": "brushedMetal",
+  "baseColor": [0.55, 0.22, 0.18, 1],
+  "roughness": 0.38,
+  "metallic": 0.65
+}

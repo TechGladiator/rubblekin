@@ -54,6 +54,10 @@ type VoxelState = {
   feet: Vec3
   debris: string[]
   debrisSerial: number
+  debrisRest: boolean[]
+  heat: number
+  fireCd: number
+  overheated: boolean
 }
 
 function at(x: number, y: number, z: number): number {
@@ -427,13 +431,7 @@ function spawnDebris(ctx: any, at: Vec3): void {
     [0.08, 0.28, -0.16],
   ]
   for (const offset of offsets) {
-    if (state.debris.length >= DEBRIS_CAP) {
-      const old = state.debris.shift()
-      if (old) {
-        const ent = ctx.world.find(old)
-        if (ent) ent.despawn()
-      }
-    }
+    recycleDebris(ctx, state)
     state.debrisSerial += 1
     const id = "debris_" + state.debrisSerial
     ctx.world.spawn({
@@ -442,8 +440,64 @@ function spawnDebris(ctx: any, at: Vec3): void {
       position: [at[0] + offset[0], at[1] + offset[1], at[2] + offset[2]],
     })
     state.debris.push(id)
+    state.debrisRest.push(false)
   }
   playSound(ctx, "rubble_fall")
+}
+
+function recycleDebris(ctx: any, state: VoxelState): void {
+  if (state.debris.length < DEBRIS_CAP) return
+  const old = state.debris.shift()
+  state.debrisRest.shift()
+  if (old) {
+    const ent = ctx.world.find(old)
+    if (ent) ent.despawn()
+  }
+}
+
+function surfacePoint(dir: Vec3, lift: number): Vec3 {
+  const n = vnorm(dir)
+  const r = RADIUS * VOXEL + lift
+  return [CX + n[0] * r, CY + n[1] * r, CZ + n[2] * r]
+}
+
+function tickDebris(ctx: any, state: VoxelState): void {
+  const dt = ctx.time.dt
+  for (let i = 0; i < state.debris.length; i++) {
+    const ent = ctx.world.find(state.debris[i])
+    if (!ent) continue
+    if (state.debrisRest[i]) continue
+    const pos = ent.position as Vec3
+    const up = planetUp(pos)
+    const next = vadd(pos, vscale(up, -7.5 * dt))
+    const radial = vlen([next[0] - CX, next[1] - CY, next[2] - CZ])
+    if (radial <= RADIUS * VOXEL + 0.28) {
+      const rest = surfacePoint(up, 0.18)
+      ent.position = rest
+      state.debrisRest[i] = true
+    } else {
+      ent.position = next
+    }
+  }
+}
+
+function consumeWake(ctx: any, radius: number, max: number): Vec3[] {
+  const state = ctx.state as VoxelState
+  const spots: Vec3[] = []
+  const feet = state.feet
+  for (let i = 0; i < state.debris.length && spots.length < max; i++) {
+    if (!state.debrisRest[i]) continue
+    const ent = ctx.world.find(state.debris[i])
+    if (!ent) continue
+    const pos = ent.position as Vec3
+    if (vlen(vsub(pos, feet)) > radius) continue
+    spots.push(pos)
+    ent.despawn()
+    state.debris.splice(i, 1)
+    state.debrisRest.splice(i, 1)
+    i -= 1
+  }
+  return spots
 }
 
 function queueCarve(ctx: any, dirty: Set<string>, label: string, at?: Vec3): void {
@@ -614,7 +668,7 @@ function capturePointer(ctx: any, state: VoxelState, on: boolean): void {
 function updateLook(ctx: any, state: VoxelState): void {
   const input = ctx.input
   if (!input) return
-  if (input.pressed("unlock") || input.pressed("pause")) {
+  if (input.pressed("pause")) {
     if (state.captured) {
       capturePointer(ctx, state, false)
       return
@@ -640,7 +694,7 @@ function updateLook(ctx: any, state: VoxelState): void {
 function tryMove(voxels: Uint8Array, feet: Vec3, delta: Vec3, up: Vec3): Vec3 {
   const next = vadd(feet, delta)
   if (!bodyHits(voxels, next, up)) return next
-  const stepped = vadd(vadd(feet, vscale(up, 0.35)), delta)
+  const stepped = vadd(vadd(feet, vscale(up, 0.55)), delta)
   if (!bodyHits(voxels, stepped, up)) return stepped
   const axes: Vec3[] = [
     [delta[0], 0, 0],
@@ -803,6 +857,10 @@ export default {
     ctx.state.feet = [0, 22.4, 0]
     ctx.state.debris = []
     ctx.state.debrisSerial = 0
+    ctx.state.debrisRest = []
+    ctx.state.heat = 0
+    ctx.state.fireCd = 0
+    ctx.state.overheated = false
     if (ctx.controller) ctx.controller.gravityScale = 0
     if (ctx.input) ctx.input.freeCursor(true)
     showStats(ctx, "Building voxel sphere")
@@ -829,6 +887,7 @@ export default {
         if (debrisProto) debrisProto.set("mesh", { visible: false })
         state.label = "Ready"
         showStats(ctx, "Ready  chunks " + state.chunks.length)
+        ctx.events.emit("planet-ready", {})
         tickPlayer(ctx, state)
         return
       }
@@ -839,30 +898,56 @@ export default {
     if (!state.built) {
       state.built = true
       showStats(ctx, "Ready  chunks " + state.chunks.length)
+      ctx.events.emit("planet-ready", {})
     }
     const wasCaptured = state.captured
     tickPlayer(ctx, state)
+    tickDebris(ctx, state)
+    if (state.fireCd > 0) state.fireCd -= ctx.time.dt
+    if (state.heat > 0) state.heat = Math.max(0, state.heat - 0.28 * ctx.time.dt)
+    if (state.overheated && state.heat < 0.35) state.overheated = false
+    ctx.events.emit("gun-heat", { heat: state.heat })
     const input = ctx.input
     if (!input) return
-    if (input.pressed("pause")) playSound(ctx, "ui_pause")
-    if (input.pressed("wake")) playSound(ctx, "wake")
-    if (wasCaptured && state.captured && input.pressed("fire") && !queuesBusy(state)) {
+    if (wasCaptured && state.captured && input.held("fire") && !queuesBusy(state) && state.fireCd <= 0 && !state.overheated) {
       ctx.log("fire", { yaw: Math.atan2(state.tangentForward[0], -state.tangentForward[2]), pitch: state.pitch })
       playSound(ctx, "gun_shot")
+      state.fireCd = 0.16
+      state.heat = Math.min(1, state.heat + 0.14)
+      if (state.heat >= 1) {
+        state.overheated = true
+        playSound(ctx, "gun_overheat")
+      }
+      const eye = eyeOf(state)
+      const dir = lookDirOf(state)
+      ctx.events.emit("player-shot", { ox: eye[0], oy: eye[1], oz: eye[2], dx: dir[0], dy: dir[1], dz: dir[2] })
       const atHit = aimShot(ctx)
       if (atHit) {
         const dirty = carveSphere(state, atHit[0], atHit[1], atHit[2], SHOT_R)
         queueCarve(ctx, dirty, "Shot", atHit)
       } else {
         ctx.log("fire-miss", {})
-        showStats(ctx, "Shot missed")
       }
     }
-    if (!queuesBusy(state)) {
-      if (input.pressed("explode")) explodeAt(ctx, blastPoints(1), "Explode x1")
-      if (input.pressed("burst1")) explodeAt(ctx, blastPoints(1), "Burst 1")
-      if (input.pressed("burst5")) explodeAt(ctx, blastPoints(5), "Burst 5")
-      if (input.pressed("burst10")) explodeAt(ctx, blastPoints(10), "Burst 10")
+    if (!queuesBusy(state) && input.pressed("burst10")) explodeAt(ctx, blastPoints(10), "Burst 10")
+  },
+  onEvent(ctx, event) {
+    const state = ctx.state as VoxelState
+    if (event.name === "wake-request") {
+      const data = event.data as { radius: number; max: number }
+      const spots = consumeWake(ctx, data.radius || 7, data.max || 3)
+      ctx.events.emit("wake-ok", { spots })
+    }
+    if (event.name === "kin-crumble") {
+      const data = event.data as { x: number; y: number; z: number }
+      spawnDebris(ctx, [data.x, data.y, data.z])
+    }
+    if (event.name === "teleport-player") {
+      const data = event.data as { x: number; y: number; z: number }
+      state.feet = [data.x, data.y, data.z]
+      state.up = planetUp(state.feet)
+      state.tangentForward = orthonormalize(state.tangentForward, state.up)
+      ctx.entity.teleport(state.feet)
     }
   },
 } satisfies Behavior

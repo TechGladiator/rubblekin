@@ -2,7 +2,7 @@
 
 RUBBLEKIN is a first-person shooter for the AI Game Jam 2027. You fight on small, fully destructible voxel planetoids with a sci-fi gun, and the rubble you blast loose can be woken into stone allies that fight beside you, then crumble back into rubble.
 
-This repository is the **Talos Engine 0.9.1** project. The current scene is a grey-box voxel check: one destructible sphere of 0.25 m voxels in 16×16×16 chunks, first-person movement, carving shots, and 1 / 5 / 10 simultaneous explosions. The earlier Three.js engine check lives on the `fallback/threejs` branch.
+This repository is the **Talos Engine 0.9.1** project. Planetoid 1 is a short playable loop: shoot the moon, wake rubblekin, clear the scrap-raider camp, and reach the heart ruin. The earlier Three.js engine check lives on the `fallback/threejs` branch.
 
 ## Requirements
 
@@ -19,21 +19,35 @@ This repository is the **Talos Engine 0.9.1** project. The current scene is a gr
 You can also validate and export from the engine CLI that ships with the editor:
 
 ```bash
-engine project validate . 
+engine project validate .
 engine export . --target native
 ```
 
 The native player is written under `dist/`.
 
+### How to play
+
+You were shot down on a grey dust moon. Shoot the rocks to knock rubble loose, press **Q** or **E** to wake nearby resting rubble into rubblekin, and use them to help clear the camp on the far side. Guardians hold the heart ruin; once every raider and guardian is down, walk into the ruin to finish the moon.
+
+Rubblekin last about 20 seconds, then crumble back into rubble you can wake again. The gun overheats if you hold the trigger. Scrap raiders fire slow bolts; some wrecks drop a hull patch.
+
+A clear run is meant to take about three minutes.
+
 ### Controls
 
 - WASD move, mouse look, Space jump, Shift sprint
-- Left click, Ctrl, or F carves a small sphere of voxels
-- E or 1 explodes once on the sphere surface
-- 5 explodes five times at once
-- 0 explodes ten times at once
+- Left click, Ctrl, or F fires the gun (hold for a steady shot)
+- Q or E wakes nearby resting rubble into rubblekin
+- Esc or P pauses; Esc resumes
+- 0 fires the ten-blast debug burst
 
-The HUD shows build progress and the last remesh time.
+Debug keys, when the loop flag is on:
+
+- F3 toggles the kin / foe readout
+- F5 kills every enemy
+- F6 warps to the heart ruin
+
+The HUD shows hull, gun heat, wake cooldown, and the current objective.
 
 ## Export for the web
 
@@ -57,9 +71,12 @@ Without those headers the same export still runs on one thread. See `dist/web/RE
 | Path | Role |
 | --- | --- |
 | `argus.project.json` | Talos project manifest (engine 0.9.1) |
-| `scenes/main.scene.json` | Voxel-sphere test scene |
-| `scenes/behaviors/voxels.ts` | Chunked voxel carve / remesh behaviour |
+| `scenes/main.scene.json` | Planetoid 1 scene |
+| `scenes/behaviors/voxels.ts` | Chunked voxel carve, remesh, movement, and rubble |
+| `scenes/behaviors/loop.ts` | Health, rubblekin, camp, objectives, pause |
 | `ui/screens/hud.tsx`, `ui/styles/hud.css` | HUD |
+| `ui/screens/pause.tsx`, `down.tsx`, `clear.tsx` | Pause, down, and clear screens |
+| `docs/proof/` | Play screenshots |
 | `assets/app-icon.png` | Application icon |
 | `assets/audio/sfx/` | Code-generated sound effects |
 | `assets/textures/` | Code-generated 32×32 pixel textures |

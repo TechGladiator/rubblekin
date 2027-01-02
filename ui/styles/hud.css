@@ -5,16 +5,22 @@
 }
 .game-status {
   position: absolute;
-  top: 36ui;
-  left: 42ui;
-  width: 520ui;
-  padding: 16ui 22ui;
+  top: 28ui;
+  left: 28ui;
+  width: 460ui;
+  padding: 14ui 18ui;
   flex-direction: column;
-  border-radius: 14ui;
+  border-radius: 12ui;
   background-color: #101929ed;
 }
-.game-score { color: #f5fbff; font-size: 28ui; }
-.game-help { color: #c5d4e8; font-size: 18ui; margin-top: 6ui; }
+.game-score { color: #f5fbff; font-size: 26ui; }
+.game-objective { color: #ffe08a; font-size: 18ui; margin-top: 6ui; }
+.game-help { color: #c5d4e8; font-size: 16ui; margin-top: 6ui; }
+.game-track { margin-top: 4ui; width: 100%; height: 10ui; background-color: #3d5068; }
+.game-fill { height: 100%; width: 100%; }
+.health-fill { background-color: #6de9be; }
+.heat-fill { background-color: #ff8a4a; width: 0%; }
+.wake-fill { background-color: #d4c06a; }
 .game-crosshair {
   position: absolute;
   left: 50%;
@@ -26,3 +32,32 @@
   color: #f5fbff;
   font-size: 28ui;
 }
+.hurt-flash {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background-color: #a01818;
+  opacity: 0;
+}
+.menu-scrim {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background-color: #070b14cc;
+  align-items: center;
+  justify-content: center;
+}
+.menu-card {
+  width: 460ui;
+  padding: 28ui 32ui;
+  flex-direction: column;
+  border-radius: 14ui;
+  background-color: #101929f2;
+}
+.menu-title { color: #f5fbff; font-size: 32ui; }
+.menu-help { color: #c5d4e8; font-size: 18ui; margin-top: 10ui; }
+.menu-btn { margin-top: 14ui; }
