@@ -7,18 +7,28 @@ const CZ = 0
 const VOXEL = 0.25
 const RADIUS = 40
 const SURFACE = RADIUS * VOXEL
-const DEBUG = true
+const DEBUG = false
 
 const MAX_HP = 100
 const KIN_CAP = 6
 const KIN_LIFE = 20
 const WAKE_CD = 4
 const WAKE_R = 7
+const WAKE_CUE_TIME = 1.2
 const CAMP_N = 8
 const SHOT_SPEED = 7
 const SHOT_LIFE = 4
 const ENEMY_SHOT_CD = 2.8
 const GUARD_SHOT_CD = 2.2
+const MAX_SHOOTERS = 3
+const BOLT_DMG = 4
+const HIT_INVULN = 0.8
+const GUN_DMG = 10
+const PUNCH_DMG = 10
+const RAIDER_HP = 20
+const GUARDIAN_HP = 60
+const KIN_SEEK_RANGE = 30
+const INTRO_OBJ = "Shot down. Shoot the rocks. Press Q to wake the rubble."
 
 type Vec3 = [number, number, number]
 
@@ -30,6 +40,7 @@ type Kin = {
   punchCd: number
   stepCd: number
   stuck: number
+  targetId: string
 }
 
 type Foe = {
@@ -40,6 +51,7 @@ type Foe = {
   feet: Vec3
   shotCd: number
   alive: boolean
+  hitFlash: number
 }
 
 type Bolt = {
@@ -62,6 +74,7 @@ type LoopState = {
   hurtFlash: number
   invuln: number
   wakeCd: number
+  wakeCue: number
   woken: number
   kills: number
   startedAt: number
@@ -155,9 +168,9 @@ function refreshHud(ctx: any, state: LoopState): void {
   hud(ctx, "heat-label", "text", "Heat " + Math.round(state.heat * 100) + "%")
   hud(ctx, "heat-fill", "style:width", Math.round(state.heat * 100) + "%")
   const wakeFrac = 1 - Math.max(0, state.wakeCd) / WAKE_CD
-  hud(ctx, "wake-label", "text", state.wakeCd > 0 ? "Wake " + state.wakeCd.toFixed(1) + "s" : "Wake ready")
+  hud(ctx, "wake-label", "text", state.wakeCue > 0 ? "No rubble nearby" : state.wakeCd > 0 ? "Wake " + state.wakeCd.toFixed(1) + "s" : "Wake ready")
   hud(ctx, "wake-fill", "style:width", Math.round(wakeFrac * 100) + "%")
-  hud(ctx, "hurt-flash", "style:opacity", state.hurtFlash > 0 ? 0.38 : 0)
+  hud(ctx, "hurt-flash", "style:opacity", state.hurtFlash > 0 ? "0.38" : "0")
   if (state.debug) {
     hud(
       ctx,
@@ -218,14 +231,16 @@ function spawnCamp(ctx: any, state: LoopState): void {
 function spawnFoe(ctx: any, state: LoopState, feet: Vec3, guardian: boolean): void {
   const id = nextId(state, guardian ? "guard_" : "foe_")
   ctx.world.spawn({ like: guardian ? "guardian-proto" : "raider-proto", id, position: feet })
+  const hp = guardian ? GUARDIAN_HP : RAIDER_HP
   state.foes.push({
     id,
-    hp: guardian ? 52 : 22,
-    maxHp: guardian ? 52 : 22,
+    hp,
+    maxHp: hp,
     guardian,
     feet,
-    shotCd: 1.2 + (state.serial % 5) * 0.2,
+    shotCd: 0.8 + Math.random() * ENEMY_SHOT_CD,
     alive: true,
+    hitFlash: 0,
   })
 }
 
@@ -240,7 +255,7 @@ function spawnKin(ctx: any, state: LoopState, at: Vec3): void {
   ctx.world.spawn({ like: "kin-head-proto", id: head, position: at })
   ctx.world.spawn({ like: "kin-eye-proto", id: eyeL, position: at })
   ctx.world.spawn({ like: "kin-eye-proto", id: eyeR, position: at })
-  const kin: Kin = { id, parts: [body, head, eyeL, eyeR], feet: at, life: KIN_LIFE, punchCd: 0.4, stepCd: 0.3, stuck: 0 }
+  const kin: Kin = { id, parts: [body, head, eyeL, eyeR], feet: at, life: KIN_LIFE, punchCd: 0.4, stepCd: 0.3, stuck: 0, targetId: "" }
   state.kin.push(kin)
   state.woken += 1
   poseKin(ctx, kin, [0, 0, -1])
@@ -265,29 +280,49 @@ function despawnKin(ctx: any, kin: Kin, crumble: boolean): void {
   }
 }
 
-function nearestFoe(state: LoopState, from: Vec3): Foe | null {
+function nearestFoe(state: LoopState, from: Vec3, preferId?: string): Foe | null {
+  let preferred: Foe | null = null
   let best: Foe | null = null
   let bestD = 1e9
   for (const foe of state.foes) {
     if (!foe.alive) continue
     const d = dist(from, foe.feet)
-    if (d < bestD) {
-      bestD = d
+    if (d > KIN_SEEK_RANGE) continue
+    if (preferId && foe.id === preferId) {
+      preferred = foe
+      continue
+    }
+    if (!best || foe.hp < best.hp || (foe.hp === best.hp && d < bestD)) {
       best = foe
+      bestD = d
     }
   }
-  return best
+  return preferred || best
+}
+
+function foeColor(foe: Foe): string {
+  return foe.guardian ? "#c45a48" : "#8aa0b8"
+}
+
+function foeRadius(foe: Foe): number {
+  return foe.guardian ? 0.85 : 0.55
+}
+
+function foeCenter(foe: Foe): Vec3 {
+  return vadd(foe.feet, vscale(planetUp(foe.feet), foeRadius(foe)))
 }
 
 function hurtFoe(ctx: any, state: LoopState, foe: Foe, dmg: number): void {
   if (!foe.alive) return
   foe.hp -= dmg
+  foe.hitFlash = 0.15
+  const ent = ctx.world.find(foe.id)
+  if (ent) ent.set("mesh", { color: "#ffffff" })
   play(ctx, "enemy_hit")
   if (foe.hp > 0) return
   foe.alive = false
   state.kills += 1
   play(ctx, "enemy_die")
-  const ent = ctx.world.find(foe.id)
   if (ent) ent.despawn()
   if (state.kills % 2 === 0) {
     const id = nextId(state, "pick_")
@@ -301,7 +336,7 @@ function hurtPlayer(ctx: any, state: LoopState, dmg: number): void {
   if (state.dead || state.won || state.invuln > 0) return
   state.hp -= dmg
   state.hurtFlash = 0.28
-  state.invuln = 0.6
+  state.invuln = HIT_INVULN
   play(ctx, "player_hurt")
   if (state.hp > 0) return
   state.hp = 0
@@ -327,6 +362,8 @@ function rayHitsSphere(origin: Vec3, dir: Vec3, center: Vec3, radius: number): n
   const oc = vsub(origin, center)
   const b = vdot(oc, dir)
   const c = vdot(oc, oc) - radius * radius
+  if (c <= 0) return 0
+  if (b > 0) return null
   const disc = b * b - c
   if (disc < 0) return null
   const t = -b - Math.sqrt(disc)
@@ -334,20 +371,19 @@ function rayHitsSphere(origin: Vec3, dir: Vec3, center: Vec3, radius: number): n
   return t
 }
 
-function handleShot(ctx: any, state: LoopState, origin: Vec3, dir: Vec3): void {
+function handleShot(ctx: any, state: LoopState, origin: Vec3, dir: Vec3, terrainDist = Infinity): void {
   const n = vnorm(dir)
   let best: Foe | null = null
-  let bestT = 80
+  let bestT = Math.min(80, terrainDist + 0.05)
   for (const foe of state.foes) {
     if (!foe.alive) continue
-    const center = vadd(foe.feet, vscale(planetUp(foe.feet), foe.guardian ? 0.7 : 0.45))
-    const t = rayHitsSphere(origin, n, center, foe.guardian ? 0.85 : 0.55)
+    const t = rayHitsSphere(origin, n, foeCenter(foe), foeRadius(foe))
     if (t !== null && t < bestT) {
       bestT = t
       best = foe
     }
   }
-  if (best) hurtFoe(ctx, state, best, 1)
+  if (best) hurtFoe(ctx, state, best, GUN_DMG)
 }
 
 function walkSurface(feet: Vec3, wish: Vec3, speed: number, dt: number, hop: number): Vec3 {
@@ -371,9 +407,10 @@ function updateKin(ctx: any, state: LoopState, dt: number): void {
       state.kin.splice(i, 1)
       continue
     }
-    const foe = nearestFoe(state, kin.feet)
+    const foe = nearestFoe(state, kin.feet, kin.targetId)
     let face: Vec3 = [0, 0, -1]
     if (foe) {
+      kin.targetId = foe.id
       const wish = tangentToward(kin.feet, foe.feet)
       face = (vlen(wish) > 0 ? wish : planetUp(kin.feet)) as Vec3
       const before = kin.feet
@@ -387,10 +424,12 @@ function updateKin(ctx: any, state: LoopState, dt: number): void {
         kin.stepCd = 0.7
       }
       if (dist(kin.feet, foe.feet) < 1.6 && kin.punchCd <= 0) {
-        hurtFoe(ctx, state, foe, 1)
+        hurtFoe(ctx, state, foe, PUNCH_DMG)
         play(ctx, "rubblekin_punch")
         kin.punchCd = 1.15
       }
+    } else {
+      kin.targetId = ""
     }
     poseKin(ctx, kin, face)
   }
@@ -404,18 +443,30 @@ function updateFoes(ctx: any, state: LoopState, dt: number, player: Vec3): void 
     if (range < 9 && range > 3.2) foe.feet = walkSurface(foe.feet, wish, foe.guardian ? 2.1 : 2.6, dt, 0)
     const up = planetUp(foe.feet)
     const face: Vec3 = vlen(wish) > 0 ? wish : [0, 0, -1]
-    const hover = foe.guardian ? 0.85 : 0.55
-    place(ctx, foe.id, vadd(foe.feet, vscale(up, hover)), up, face)
-    foe.shotCd -= dt
-    if (foe.shotCd <= 0 && range < 8) {
-      foe.shotCd = foe.guardian ? GUARD_SHOT_CD : ENEMY_SHOT_CD
-      const muzzle = vadd(foe.feet, vscale(up, hover + 0.2))
-      const aim = vnorm(vsub(vadd(player, vscale(planetUp(player), 1.2)), muzzle))
-      const id = nextId(state, "bolt_")
-      ctx.world.spawn({ like: "bolt-proto", id, position: muzzle })
-      state.bolts.push({ id, pos: muzzle, vel: vscale(aim, SHOT_SPEED), life: SHOT_LIFE })
-      play(ctx, "enemy_shot")
+    if (foe.hitFlash > 0) {
+      foe.hitFlash -= dt
+      if (foe.hitFlash <= 0) {
+        const ent = ctx.world.find(foe.id)
+        if (ent) ent.set("mesh", { color: foeColor(foe) })
+      }
     }
+    place(ctx, foe.id, foeCenter(foe), up, face)
+    foe.shotCd -= dt
+  }
+  const shooters = state.foes
+    .filter((foe) => foe.alive && dist(foe.feet, player) < 8)
+    .sort((a, b) => dist(a.feet, player) - dist(b.feet, player))
+    .slice(0, MAX_SHOOTERS)
+  for (const foe of shooters) {
+    if (foe.shotCd > 0) continue
+    foe.shotCd = foe.guardian ? GUARD_SHOT_CD : ENEMY_SHOT_CD
+    const up = planetUp(foe.feet)
+    const muzzle = vadd(foeCenter(foe), vscale(up, 0.2))
+    const aim = vnorm(vsub(vadd(player, vscale(planetUp(player), 1.2)), muzzle))
+    const id = nextId(state, "bolt_")
+    ctx.world.spawn({ like: "bolt-proto", id, position: muzzle })
+    state.bolts.push({ id, pos: muzzle, vel: vscale(aim, SHOT_SPEED), life: SHOT_LIFE })
+    play(ctx, "enemy_shot")
   }
 }
 
@@ -430,7 +481,7 @@ function updateBolts(ctx: any, state: LoopState, dt: number, player: Vec3): void
     if (bolt.life <= 0 || hitPlayer) {
       if (ent) ent.despawn()
       state.bolts.splice(i, 1)
-      if (hitPlayer) hurtPlayer(ctx, state, 6)
+      if (hitPlayer) hurtPlayer(ctx, state, BOLT_DMG)
     }
   }
 }
@@ -452,8 +503,6 @@ function tryWake(ctx: any, state: LoopState): void {
   if (state.wakeCd > 0 || state.dead || state.won) return
   const room = KIN_CAP - state.kin.length
   if (room <= 0) return
-  state.wakeCd = WAKE_CD
-  play(ctx, "wake")
   ctx.events.emit("wake-request", { radius: WAKE_R, max: Math.min(3, room) })
 }
 
@@ -494,6 +543,7 @@ export default {
     state.hurtFlash = 0
     state.invuln = 0
     state.wakeCd = 0
+    state.wakeCue = 0
     state.woken = 0
     state.kills = 0
     state.startedAt = 0
@@ -515,7 +565,7 @@ export default {
     for (const id of ["kin-body-proto", "kin-head-proto", "kin-eye-proto", "raider-proto", "guardian-proto", "bolt-proto", "pickup-proto", "ruin-proto"]) {
       hideProto(ctx, id)
     }
-    hud(ctx, "objective", "text", "Shot down. Shoot the rocks. Press Q to wake the rubble.")
+    hud(ctx, "objective", "text", INTRO_OBJ)
   },
   onEvent(ctx, event) {
     const state = ctx.state as LoopState
@@ -523,15 +573,23 @@ export default {
       state.ready = true
       state.startedAt = ctx.time.now
       spawnCamp(ctx, state)
-      setObjective(ctx, state, "Shot down. Shoot the rocks. Press Q to wake the rubble.")
+      setObjective(ctx, state, INTRO_OBJ)
     }
     if (event.name === "player-shot") {
-      const data = event.data as { ox: number; oy: number; oz: number; dx: number; dy: number; dz: number }
-      handleShot(ctx, state, [data.ox, data.oy, data.oz], [data.dx, data.dy, data.dz])
+      const data = event.data as { ox: number; oy: number; oz: number; dx: number; dy: number; dz: number; terrainDist?: number }
+      const terrainDist = typeof data.terrainDist === "number" ? data.terrainDist : Infinity
+      handleShot(ctx, state, [data.ox, data.oy, data.oz], [data.dx, data.dy, data.dz], terrainDist)
     }
     if (event.name === "wake-ok") {
       const spots = (event.data && (event.data as any).spots) || []
-      for (const spot of spots) spawnKin(ctx, state, [spot[0], spot[1], spot[2]])
+      if (spots.length > 0) {
+        state.wakeCd = WAKE_CD
+        state.wakeCue = 0
+        play(ctx, "wake")
+        for (const spot of spots) spawnKin(ctx, state, [spot[0], spot[1], spot[2]])
+      } else {
+        state.wakeCue = WAKE_CUE_TIME
+      }
     }
     if (event.name === "gun-heat") {
       state.heat = Number((event.data as any).heat) || 0
@@ -554,9 +612,12 @@ export default {
     if (state.hurtFlash > 0) state.hurtFlash -= dt
     if (state.invuln > 0) state.invuln -= dt
     if (state.wakeCd > 0) state.wakeCd -= dt
+    if (state.wakeCue > 0) state.wakeCue -= dt
     if (state.introLeft > 0) {
       state.introLeft -= dt
-      if (state.introLeft <= 0) setObjective(ctx, state, "Clear the camp")
+      if (state.introLeft <= 0 && state.objective === INTRO_OBJ && livingFoes(state) > 0) {
+        setObjective(ctx, state, "Clear the camp")
+      }
     }
     const player = ctx.entity.position as Vec3
     if (input && (input.pressed("wake") || input.pressed("wake2"))) tryWake(ctx, state)

@@ -58,6 +58,7 @@ type VoxelState = {
   heat: number
   fireCd: number
   overheated: boolean
+  pendingCarves: Vec3[]
 }
 
 function at(x: number, y: number, z: number): number {
@@ -861,6 +862,7 @@ export default {
     ctx.state.heat = 0
     ctx.state.fireCd = 0
     ctx.state.overheated = false
+    ctx.state.pendingCarves = []
     if (ctx.controller) ctx.controller.gravityScale = 0
     if (ctx.input) ctx.input.freeCursor(true)
     showStats(ctx, "Building voxel sphere")
@@ -872,10 +874,7 @@ export default {
       if (queuesBusy(state)) {
         const phase = state.built ? "Remeshing" : "Building"
         showStats(ctx, phase + "  " + state.meshQueue.length + " mesh  " + state.colliderQueue.length + " collider  tick " + state.lastTickMs.toFixed(1) + " ms")
-        tickPlayer(ctx, state)
-        return
-      }
-      if (!state.built) {
+      } else if (!state.built) {
         state.built = true
         const proto = ctx.world.find("chunk-proto")
         if (proto) proto.set("mesh", { visible: false })
@@ -888,28 +887,31 @@ export default {
         state.label = "Ready"
         showStats(ctx, "Ready  chunks " + state.chunks.length)
         ctx.events.emit("planet-ready", {})
-        tickPlayer(ctx, state)
-        return
+      } else {
+        state.lastCarveFrames = state.carveTicks
+        showStats(ctx, finishLabel(state))
+        ctx.log("remesh", { frames: state.lastCarveFrames, worstTickMs: state.worstTickMs, carves: state.carves })
       }
-      state.lastCarveFrames = state.carveTicks
-      showStats(ctx, finishLabel(state))
-      ctx.log("remesh", { frames: state.lastCarveFrames, worstTickMs: state.worstTickMs, carves: state.carves })
-    }
-    if (!state.built) {
+    } else if (!state.built) {
       state.built = true
       showStats(ctx, "Ready  chunks " + state.chunks.length)
       ctx.events.emit("planet-ready", {})
     }
-    const wasCaptured = state.captured
     tickPlayer(ctx, state)
     tickDebris(ctx, state)
     if (state.fireCd > 0) state.fireCd -= ctx.time.dt
     if (state.heat > 0) state.heat = Math.max(0, state.heat - 0.28 * ctx.time.dt)
     if (state.overheated && state.heat < 0.35) state.overheated = false
     ctx.events.emit("gun-heat", { heat: state.heat })
+    if (!state.built) return
+    if (state.pendingCarves.length > 0 && !queuesBusy(state)) {
+      const pending = state.pendingCarves.shift() as Vec3
+      const dirty = carveSphere(state, pending[0], pending[1], pending[2], SHOT_R)
+      queueCarve(ctx, dirty, "Shot", pending)
+    }
     const input = ctx.input
     if (!input) return
-    if (wasCaptured && state.captured && input.held("fire") && !queuesBusy(state) && state.fireCd <= 0 && !state.overheated) {
+    if (state.captured && (input.held("fire") || input.pressed("fire")) && state.fireCd <= 0 && !state.overheated) {
       ctx.log("fire", { yaw: Math.atan2(state.tangentForward[0], -state.tangentForward[2]), pitch: state.pitch })
       playSound(ctx, "gun_shot")
       state.fireCd = 0.16
@@ -920,11 +922,16 @@ export default {
       }
       const eye = eyeOf(state)
       const dir = lookDirOf(state)
-      ctx.events.emit("player-shot", { ox: eye[0], oy: eye[1], oz: eye[2], dx: dir[0], dy: dir[1], dz: dir[2] })
       const atHit = aimShot(ctx)
+      const terrainDist = atHit ? vlen(vsub(atHit, eye)) : 120
+      ctx.events.emit("player-shot", { ox: eye[0], oy: eye[1], oz: eye[2], dx: dir[0], dy: dir[1], dz: dir[2], terrainDist })
       if (atHit) {
-        const dirty = carveSphere(state, atHit[0], atHit[1], atHit[2], SHOT_R)
-        queueCarve(ctx, dirty, "Shot", atHit)
+        if (!queuesBusy(state)) {
+          const dirty = carveSphere(state, atHit[0], atHit[1], atHit[2], SHOT_R)
+          queueCarve(ctx, dirty, "Shot", atHit)
+        } else {
+          state.pendingCarves.push(atHit)
+        }
       } else {
         ctx.log("fire-miss", {})
       }
